@@ -112,6 +112,18 @@ borra (`fuecsViejos` y los datos de empresa, contratos y conductores siguen en l
 - **Cuándo no avisa:** si el FUEC llega hasta el fin del contrato, si el contrato terminó, si el carro se
   retiró o si tocaron "Ya no necesita otro".
 
+## Diseño en el celular (22-dic-2026)
+
+- **Cuatro pestañas abajo:** Calendario, Carros, Cuentas y Contratos. FUEC y Recorridos se abren con un
+  selector dentro de Contratos (`secciones()` en `app.js`). En el computador siguen las seis arriba.
+- **Lo urgente primero:** el calendario abre con una tira que cuenta los avisos urgentes y lleva a ellos.
+- **Tamaños:** todo se mide en `rem`; hasta 700 px de ancho la letra base es 15 px, y "Tamaño de la letra" la
+  sube a 19 o 23. Clases: `solo-cel` y `solo-pc` para lo que cambia, `sobra` para títulos que ya dice la pestaña.
+- **Filtros** plegados en el botón "Filtrar", que dice cuántos hay puestos. En el cuadro, el Total va junto a la placa.
+- **Fechas cortas:** "22 dic", y con el año solo si no es el actual. La hoja del viaje, que se imprime, lleva el año.
+- Probado con datos inventados a 360, 390 y 412 px con los tres tamaños de letra, en tableta y en computador:
+  ninguna pantalla ni ventana se sale del ancho, y los totales son los mismos de antes.
+
 ## Lo que falta
 
 1. **Seguridad real de los perfiles.** Solo cambian lo que se ve, y la clave de gerente queda en

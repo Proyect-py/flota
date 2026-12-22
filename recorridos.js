@@ -42,11 +42,11 @@ const enlaceGoogle = r => {
 // ---------- Pantallas ----------
 function vRecorridos() {
   const rs = D.recorridos.slice().sort((a, b) => a.nombre.localeCompare(b.nombre));
-  if (!rs.length) return `<h1>Recorridos</h1><div class="vacio">${icono('recorridos')}<h2>Todavía no hay recorridos</h2>
+  if (!rs.length) return `<h1 class="sobra">Recorridos</h1><div class="vacio">${icono('recorridos')}<h2>Todavía no hay recorridos</h2>
     <p>Un recorrido es una ruta con sus paradas en el mapa, por ejemplo la ruta de la mañana de un colegio.</p>
     <button class="btn grande" data-acc="nuevoRecorrido">${icono('mas')} Crear el primer recorrido</button></div>`;
   despues.push(() => { crearMapa($('#mapa')); encuadrar(rs.flatMap((r, i) => dibujar(r, COLORES[i % COLORES.length]))); });
-  return `<div class="titulo"><h1>Recorridos <small>${rs.length}</small></h1>
+  return `<div class="titulo accion"><h1 class="sobra">Recorridos <small>${rs.length}</small></h1>
     <button class="btn" data-acc="nuevoRecorrido">${icono('mas')} Nuevo recorrido</button></div>
   <div id="mapa" class="mapa" aria-label="Mapa con todos los recorridos"></div>
   <div class="tarjetas">${rs.map((r, i) => tarjetaRecorrido(r, COLORES[i % COLORES.length])).join('')}</div>`;

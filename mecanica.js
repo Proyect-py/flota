@@ -72,7 +72,7 @@ function estadoMant(c, m) {
     const prox = sumarMeses(m.ultimaFecha, +m.cadaMeses), dias = diasHasta(prox);
     ops.push({ k: dias <= 0 ? 'mal' : dias <= diasAviso(m, 15) ? 'pronto' : 'ok', orden: dias, t: dias <= 0 ? `Toca ya: era para el ${fmtFecha(prox)}` : `Antes del ${fmtFecha(prox)}` });
   }
-  if (!ops.length) return { k: 'sin', t: 'Falta anotar cuándo se hizo la última vez' };
+  if (!ops.length) return { k: 'sin', t: 'Falta anotar la última vez' };
   const peso = { mal: 0, pronto: 1, ok: 2 };
   return ops.sort((a, b) => peso[a.k] - peso[b.k] || a.orden - b.orden)[0];
 }
@@ -123,7 +123,7 @@ function subMecanica(c) {
   const km = kmActual(c), kpd = kmPorDia(c), peso = { mal: 0, pronto: 1, sin: 2, ok: 3 };
   const items = c.mant.map(m => ({ m, s: estadoMant(c, m) })).sort((a, b) => peso[a.s.k] - peso[b.s.k]);
   const hayRutas = D.recorridos.some(r => r.km && (!r.carro || r.carro === c.id));
-  const cada = m => [m.cadaKm ? `Cada ${miles(m.cadaKm)} km` : '', m.cadaMeses ? `cada ${plural(+m.cadaMeses, 'mes', 'meses')}` : ''].filter(Boolean).join(' o ');
+  const cada = m => { const t = [m.cadaKm ? `${miles(m.cadaKm)} km` : '', m.cadaMeses ? plural(+m.cadaMeses, 'mes', 'meses') : ''].filter(Boolean).join(' o '); return t && 'Cada ' + t; };
   const ultima = m => [m.ultimaFecha && fmtFecha(m.ultimaFecha), tieneKm(m) && `${miles(m.ultimoKm)} km`].filter(Boolean).join(', ');
   return `<div class="totales">
       <div><span>Kilometraje actual</span><b>${km ? miles(km) + ' km' : 'Sin anotar'}</b></div>

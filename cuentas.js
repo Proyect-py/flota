@@ -12,7 +12,7 @@ const nombrePago = r => r.pago?.startsWith('bomba:') ? (D.bombas.find(b => 'bomb
   : r.pago === 'conductor' ? 'Conductor (viaje)' : 'Empresa';
 // Quién puso la plata: 'empresa', 'conductor' o 'bomba:…'. Cada recibo cae en uno solo.
 const clavePago = r => r.pago === 'conductor' || r.pago?.startsWith('bomba:') ? r.pago : 'empresa';
-const nombreMes = m => mayus(aFecha(m + '-01').toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }));
+const nombreMes = m => mayus(aFecha(m + '-01').toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }).replace(' de ', ' '));
 const liquidado = r => D.viajes.find(v => v.id === r.viaje)?.estado === 'liquidado';
 const viajesAbiertos = c => D.viajes.filter(v => v.carro === c.id && v.estado !== 'liquidado');
 const opciones = (nombre, items, valor) => `<select name="${nombre}">${items.map(([k, t]) => `<option value="${esc(k)}"${k === valor ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
@@ -170,16 +170,16 @@ function subRecibos(c) {
 
 // ---------- Pantalla Cuentas ----------
 function vCuentas(sub) {
-  const pest = [['cuadro', 'Cuadro de gastos'], ['viajes', 'Viajes y liquidaciones'], ['bombas', 'Combustible en bombas']].filter(([k]) => k !== 'cuadro' || puede('cuadro'));
+  const pest = [['cuadro', 'Cuadro', ' de gastos'], ['viajes', 'Viajes', ' y liquidaciones'], ['bombas', 'Bombas', ' de combustible']].filter(([k]) => k !== 'cuadro' || puede('cuadro'));
   if (!pest.some(([k]) => k === sub)) sub = pest[0][0];
-  return `<h1>Cuentas</h1>
-  <nav class="pestanas tres" aria-label="Secciones de cuentas">${pest.map(([k, t]) => `<a href="#/cuentas/${k}"${k === sub ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+  return `<h1 class="sobra">Cuentas</h1>
+  <nav class="pestanas tres" aria-label="Secciones de cuentas">${pest.map(([k, t, resto]) => `<a href="#/cuentas/${k}"${k === sub ? ' aria-current="page"' : ''}><span>${t}<span class="solo-pc">${resto}</span></span></a>`).join('')}</nav>
   ${{ cuadro: subCuadro, viajes: subViajes, bombas: subBombas }[sub]()}`;
 }
 
 function subCuadro() {
   const [y, m] = ui.cMes.split('-').map(Number);
-  const modos = [['mes', 'Un mes'], ['anio', 'Todo el año'], ['carro', 'Un carro mes a mes']];
+  const modos = [['mes', 'Un mes'], ['anio', 'Todo el año'], ['carro', 'Un carro<span class="solo-pc"> mes a mes</span>']];
   // Los retirados siguen aquí mientras tengan recibos
   const conCuentas = [...activos(), ...retirados().filter(c => c.recibos.length)];
   let filas, titulo;
@@ -189,7 +189,7 @@ function subCuadro() {
     filas = c ? Array.from({ length: 12 }, (_, i) => ({ etq: mayus(new Date(y, i, 1).toLocaleDateString('es-CO', { month: 'long' })), c, desde: `${y}-${pad(i + 1)}-01`, hasta: iso(new Date(y, i + 1, 0)) })) : [];
   } else {
     const anual = ui.cModo === 'anio', desde = anual ? `${y}-01-01` : `${ui.cMes}-01`, hasta = anual ? `${y}-12-31` : iso(new Date(y, m, 0));
-    titulo = anual ? String(y) : mayus(new Date(y, m - 1, 1).toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }));
+    titulo = anual ? String(y) : nombreMes(ui.cMes);
     filas = D.carros.filter(c => !c.retirado || c.recibos.some(r => r.fecha >= desde && r.fecha <= hasta))
       .sort((a, b) => a.placa.localeCompare(b.placa)).map(c => ({ etq: placa(c.placa) + (c.retirado ? ' <small>retirado</small>' : ''), c, desde, hasta }));
   }
@@ -211,11 +211,11 @@ function subCuadro() {
       `<option value="${c.id}"${c === (carro(ui.cCarro) || conCuentas[0]) ? ' selected' : ''}>${esc(c.placa)}${c.retirado ? ' (retirado)' : ''}</option>`).join('')}</select></label>` : ''}
     <p class="ayuda">Valores en pesos. Toque una casilla para ver sus recibos o añadir uno, o ${{ mes: 'la placa para ver las cuentas de ese carro', anio: 'la placa para ver ese carro mes a mes', carro: 'el mes para ver sus cuentas completas' }[ui.cModo]}.</p>
     <div class="tabla cuadro" tabindex="0" aria-label="Cuadro de gastos"><table>
-      <thead><tr><th class="esquina">${ui.cModo === 'carro' ? 'Mes' : 'Carro'}</th>${D.conceptos.map(k => `<th>${esc(k)}</th>`).join('')}
-        <th class="tot">Total</th><th>Km</th><th>Gasto por km</th></tr></thead>
-      <tbody>${datos.map((d, i) => `<tr><th scope="row"><a href="#/carro/${d.c.id}/recibos" data-acc="cuentasCarro" data-i="${i}">${d.etq}</a></th>${d.vals.map((v, j) => `<td><button data-acc="celda" data-i="${i}" data-j="${j}">${n(v)}</button></td>`).join('')}
-        <td class="tot">${n(d.total)}</td><td>${d.km ? miles(d.km) : '<span class="cero">–</span>'}</td><td>${porKm(d.total, d.km)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><th scope="row">Total</th>${totCol.map(v => `<td>${n(v)}</td>`).join('')}<td class="tot">${n(total)}</td>
+      <thead><tr><th class="esquina">${ui.cModo === 'carro' ? 'Mes' : 'Carro'}</th><th class="tot solo-cel">Total</th>${D.conceptos.map(k => `<th>${esc(k)}</th>`).join('')}
+        <th class="tot solo-pc">Total</th><th>Km</th><th>Gasto por km</th></tr></thead>
+      <tbody>${datos.map((d, i) => `<tr><th scope="row"><a href="#/carro/${d.c.id}/recibos" data-acc="cuentasCarro" data-i="${i}">${d.etq}</a></th><td class="tot solo-cel">${n(d.total)}</td>${d.vals.map((v, j) => `<td><button data-acc="celda" data-i="${i}" data-j="${j}">${n(v)}</button></td>`).join('')}
+        <td class="tot solo-pc">${n(d.total)}</td><td>${d.km ? miles(d.km) : '<span class="cero">–</span>'}</td><td>${porKm(d.total, d.km)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><th scope="row">Total</th><td class="tot solo-cel">${n(total)}</td>${totCol.map(v => `<td>${n(v)}</td>`).join('')}<td class="tot solo-pc">${n(total)}</td>
         <td>${km ? miles(km) : '<span class="cero">–</span>'}</td><td>${porKm(total, km)}</td></tr></tfoot></table></div>
     <div class="botonera"><button class="btn sec" data-acc="csv">Descargar para Excel</button></div>`;
 }
@@ -236,7 +236,7 @@ function saldoBomba(b) {
 }
 
 function subBombas() {
-  return `<p class="ayuda grande">Plata que se deja adelantada en una bomba para que los carros tanqueen. Cada tanqueo que se anote como pagado con esa cuenta se descuenta solo.</p>
+  return `<p class="ayuda grande${D.bombas.length ? ' solo-pc' : ''}">Plata que se deja adelantada en una bomba para que los carros tanqueen. Cada tanqueo que se anote como pagado con esa cuenta se descuenta solo.</p>
   <div class="botonera tope"><button class="btn" data-acc="bomba">${icono('mas')} Nueva cuenta en bomba</button></div>
   <div class="tarjetas">${D.bombas.map(b => {
     const s = saldoBomba(b), k = s.saldo <= 0 ? 'mal' : s.dias !== null && s.dias < 7 ? 'pronto' : 'ok';
@@ -323,12 +323,12 @@ function subViajes() {
   const tarjeta = v => {
     const k = cuentasViaje(v);
     return `<a class="tarjeta contrato" href="#/viaje/${v.id}">
-      <span class="etq ${v.estado === 'liquidado' ? '' : 'contrato'}">${v.estado === 'liquidado' ? 'Liquidado' : 'En viaje'}</span>
+      <span class="etq repetida ${v.estado === 'liquidado' ? '' : 'contrato'}">${v.estado === 'liquidado' ? 'Liquidado' : 'En viaje'}</span>
       <b class="nombre">Viaje a ${esc(v.destino)}</b>
       <span class="fechas">${fmtFecha(v.salida)}${v.regreso ? ' al ' + fmtFecha(v.regreso) : ''}${v.conductor ? ' · ' + esc(v.conductor) : ''}</span>
       <div class="placas">${k.c ? placa(k.c.placa) : ''}<span class="fechas">Anticipo ${pesos(v.anticipo)} · Gastado ${pesos(k.delConductor)}</span></div></a>`;
   };
-  return `<p class="ayuda grande">Cuando un conductor sale de viaje se le entrega una plata (anticipo). Los recibos que suba durante el viaje se descuentan, y al volver la app dice cuánto debe devolver o cuánto se le debe.</p>
+  return `<p class="ayuda grande${D.viajes.length ? ' solo-pc' : ''}">Cuando un conductor sale de viaje se le entrega una plata (anticipo). Los recibos que suba durante el viaje se descuentan, y al volver la app dice cuánto debe devolver o cuánto se le debe.</p>
   <div class="botonera tope"><button class="btn" data-acc="viaje">${icono('mas')} Nuevo viaje</button></div>
   <h2 class="grupo">En viaje <small>${abiertos.length}</small></h2>
   ${abiertos.length ? `<div class="tarjetas">${abiertos.map(tarjeta).join('')}</div>` : '<p class="nada">No hay carros de viaje.</p>'}
@@ -342,9 +342,9 @@ function vViaje(id) {
   const fila = (t, x, cls = '') => `<tr class="${cls}"><td>${t}</td><td class="der">${x}</td></tr>`;
   const conceptos = [...new Set(k.gs.map(r => r.concepto))].map(c => [c, suma(k.gs.filter(r => r.concepto === c))]);
   return `<a class="volver" href="#/cuentas/viajes">${icono('atras')} Viajes</a>
-  <div class="cabecera-contrato"><span class="etq ${abierto ? 'contrato' : ''}">${abierto ? 'En viaje' : `Liquidado el ${fmtFecha(v.liquidadoEl)}`}</span>
+  <div class="cabecera-contrato"><span class="etq ${abierto ? 'contrato' : ''}">${abierto ? 'En viaje' : `Liquidado el ${fmtFecha(v.liquidadoEl, true)}`}</span>
     <h1>Viaje a ${esc(v.destino)}</h1>
-    <p>${k.c ? placa(k.c.placa) : ''} ${v.conductor ? `· Conductor: ${esc(v.conductor)}` : ''} · Salió el ${fmtFecha(v.salida)}${v.regreso ? ` · ${abierto ? 'Regresa' : 'Regresó'} el ${fmtFecha(v.regreso)}` : ''}</p></div>
+    <p>${k.c ? placa(k.c.placa) : ''} ${v.conductor ? `· Conductor: ${esc(v.conductor)}` : ''} · Salió el ${fmtFecha(v.salida, true)}${v.regreso ? ` · ${abierto ? 'Regresa' : 'Regresó'} el ${fmtFecha(v.regreso, true)}` : ''}</p></div>
   <section class="tarjeta liquidacion">
     <h2>Liquidación del conductor</h2>
     <table class="cuentas-viaje">

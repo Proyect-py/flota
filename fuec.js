@@ -73,7 +73,7 @@ function vFuecs() {
   if (!activos().length) return vacio();
   const us = ordenar(activos().flatMap(unidades)), sueltos = us.filter(u => !u.k && !u.f), ver = us.filter(u => u.k || u.f);
   const grupos = [['mal', 'Toca sacar otro', u => u.orden < 2], ['', 'Sin FUEC guardado', u => u.orden === 2], ['', 'Al día', u => u.orden > 2]];
-  return `<h1>FUEC</h1>
+  return `<h1 class="sobra">FUEC</h1>
   <div class="botonera tope"><button class="btn grande" data-acc="guardarFuec">${icono('camara')} Guardar un FUEC</button></div>
   ${grupos.map(([clase, t, es]) => { const l = ver.filter(es); return l.length ? `<h2 class="grupo ${clase}">${t} <small>${l.length}</small></h2><div class="filas">${l.map(filaUnidad).join('')}</div>` : ''; }).join('')}
   ${sueltos.length ? `<details class="hechos"><summary>Carros sin contrato ni FUEC (${sueltos.length})</summary><div class="filas">${sueltos.map(filaUnidad).join('')}</div></details>` : ''}
@@ -91,8 +91,8 @@ const listaFuecs = fs => fs.slice().sort(porFecha).map(f => {
 function fuecDelCarro(c) {
   const fs = D.fuecs.filter(f => f.carro === c.id), us = c.retirado ? [] : unidades(c).filter(u => u.k || u.f);
   return `<h2 class="grupo">FUEC</h2>
-  ${us.length ? `<div class="filas">${ordenar(us).map(filaUnidad).join('')}</div>` : '<p class="nada">No tiene ninguno guardado.</p>'}
-  ${fs.length ? `<details class="hechos"><summary>Historial (${fs.length})</summary><div class="filas">${listaFuecs(fs)}</div></details>` : ''}
+  ${us.length ? `<div class="filas en-carro">${ordenar(us).map(filaUnidad).join('')}</div>` : '<p class="nada">No tiene ninguno guardado.</p>'}
+  ${fs.length ? `<details class="hechos"><summary>Historial (${fs.length})</summary><div class="filas en-carro">${listaFuecs(fs)}</div></details>` : ''}
   ${c.retirado ? '' : `<button class="btn" data-acc="guardarFuec" data-carro="${c.id}">${icono('camara')} Guardar un FUEC</button>`}`;
 }
 
