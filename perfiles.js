@@ -17,7 +17,7 @@ const VISTAS = {
 function puede(que) {
   const g = grupo();
   if (que === 'cuadro' || que === 'configurar') return g === 'gerente';
-  if (que === 'liquidar') return g !== 'trabajador';
+  if (que === 'liquidar' || que === 'borrarRecibo') return g !== 'trabajador';
   return true;
 }
 
@@ -25,6 +25,7 @@ function permitido(v, id) {
   const g = grupo();
   if (v === 'inicio') return g === 'trabajador';
   if (g === 'trabajador' && v === 'carro') return id === yo()?.carro;
+  if (g === 'trabajador' && v === 'viaje') return D.viajes.find(x => x.id === id)?.carro === yo()?.carro;
   return !VISTAS[g] || VISTAS[g].includes(v);
 }
 

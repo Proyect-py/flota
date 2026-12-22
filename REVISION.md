@@ -52,37 +52,42 @@ desde ese link, sin usar ningún PC como servidor. Resultados:
 Ojo: cada celular guarda sus propios datos. Lo que anote el papá no lo ve la abuela hasta que
 haya un servidor o una nube compartida.
 
-## Fallos que faltan (en orden de importancia)
+## Segunda tanda corregida (22-dic-2026, desde la nube)
 
-1. **Los abonos a las bombas no se pueden corregir ni borrar.** Un abono mal escrito deja el
-   saldo mal para siempre. En "Ver movimientos" de cada bomba, tocar un abono debería permitir
-   editarlo o borrarlo. Los abonos de `dlgAbono` todavía usan `numero()`, así que "2,000,000" se
-   lee como 2 pesos: hay que pasarlos a `entero()`.
-2. **"Borrar todo" puede borrar fotos nuevas.** `indexedDB.deleteDatabase` queda bloqueado
-   porque la conexión sigue abierta, y el borrado se ejecuta al recargar la página: se lleva
-   también las fotos subidas después en la misma sesión. Arreglo: en `Fotos` (`datos.js`)
-   cerrar la conexión en `onversionchange` y poner `abierta = null`.
-3. **Cambiar el carro de un viaje que ya tiene gastos.** Los recibos se quedan en el carro
-   anterior y desaparecen de la liquidación. Hay que impedirlo, o mover los recibos, en
-   `dlgViaje`.
-4. **Viaje ya liquidado.** Sigue el botón "Añadir gasto del viaje", que cambia la liquidación
-   sin avisar: hay que mostrarlo solo si el viaje está abierto. Además `dlgLiquidar` acepta una
-   fecha de regreso anterior a la salida.
-5. **Pestaña "Gastos" de cada carro (objetivo 1: ver las cuentas de cada carro por separado).**
-   Hoy solo muestra el mes actual por concepto y el total histórico. Falta:
-   - Cambiar de mes, o ver "todos los meses".
-   - Separar por **quién pagó**: empresa, conductor en viaje o cada bomba, y que esa suma dé el
-     mismo total que la suma por concepto.
-   - Botón "Descargar para Excel" con la lista de recibos del carro.
-   - En el cuadro, tocar la placa debería abrir los gastos de ese carro en ese mes.
-6. **Cuadro "Un carro mes a mes".** No deja elegir carros retirados que tengan recibos, así que
-   sus cuentas viejas no se ven por meses.
-7. **Orden de los recibos del mismo día.** Depende del orden en que se guardaron. Conviene
-   ordenar por fecha y luego por `id` en todas las listas. Hoy el carro y las bombas muestran
-   lo más nuevo primero, y el viaje y las casillas del cuadro lo más viejo primero.
-8. **Perfiles.** Solo cambian lo que se ve. Un conductor puede abrir cualquier viaje por la
-   dirección, y borrar recibos desde "Ver recibo". La clave de gerente queda en el navegador.
-   La seguridad real llega con la nube y una cuenta para cada persona.
+1. **Abonos a bombas.** En "Ver movimientos", tocar un abono permite corregirlo o borrarlo.
+   "2,000,000" ya se lee como 2.000.000 (`entero()`).
+2. **"Borrar todo"** vacía las fotos en el momento (`Fotos.vaciar`), así que ya no puede llevarse
+   las que se suban después.
+3. **Cambiar el carro de un viaje.** Avisa y pasa los recibos del viaje al carro nuevo. La
+   liquidación busca los recibos del viaje en todos los carros, así que los viajes que quedaron
+   dañados antes vuelven a cuadrar solos.
+4. **Viaje liquidado.** Queda cerrado: no se le añaden gastos, ni se editan sus datos o recibos,
+   hasta tocar "Volver a abrir". El regreso no puede ser anterior a la salida.
+5. **Pestaña "Gastos" de cada carro.** Un mes (con flechas) o todos los meses, "¿En qué se
+   gastó?" y "¿Quién pagó?" con el mismo total, y "Descargar para Excel".
+6. **Cuadro.** Tocar la placa abre las cuentas de ese carro; en "Todo el año" baja a sus meses y
+   de cada mes a sus recibos. Los retirados con recibos salen en "Un carro mes a mes".
+7. **Orden.** Todas las listas muestran lo más nuevo primero, y los del mismo día por hora de anotado.
+8. **Perfil de conductor.** Solo abre los viajes de su carro y no puede borrar recibos.
+
+Encontrados y corregidos de paso:
+- "12.345" galones, como sale en muchas bombas, se leía como doce mil galones.
+- Un gasto con fecha anterior al viaje abierto se proponía como gasto de ese viaje.
+- Editar el viaje de un carro retirado lo cambiaba de carro sin avisar.
+- Al borrar un recibo desde una casilla del cuadro, la lista de abajo quedaba vieja.
+
+**Cómo se probó:** 13 pruebas automáticas con los datos de ejemplo sobre el código real. Suman por
+aparte cada recibo y lo comparan con lo que muestra la pantalla: por carro y mes, el cuadro, el
+saldo de cada bomba y cada liquidación. Los datos guardados con la versión anterior abren y dan los
+mismos totales.
+
+## Lo que falta
+
+1. **Seguridad real de los perfiles.** Solo cambian lo que se ve, y la clave de gerente queda en
+   el navegador. Llega con la nube y una cuenta para cada persona.
+2. **Calendario al cambiar el carro de un viaje.** Los días marcados se quedan en el carro anterior.
+3. **Kilometrajes mal anotados.** Una lectura del tablero no se puede corregir ni borrar, y una
+   muy alta daña el rendimiento y los avisos de mantenimiento.
 
 ## WhatsApp para recibos y números autorizados (no construido: costos y servidor en estudio)
 

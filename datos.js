@@ -36,6 +36,8 @@ const fmtFecha = s => s ? aFecha(s).toLocaleDateString('es-CO', { day: 'numeric'
 // ---------- Consultas ----------
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const carro = id => D.carros.find(c => c.id === id);
+// Lo más nuevo primero; los del mismo día, del último anotado al primero (el id empieza por la hora)
+const masNuevo = (a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id);
 const activos = () => D.carros.filter(c => !c.retirado).sort((a, b) => a.placa.localeCompare(b.placa));
 // Un contrato vigente no ha terminado; en curso = además ya empezó
 const contrato = id => D.contratos.find(k => k.id === id);
@@ -100,6 +102,8 @@ const Fotos = (() => {
     poner: (k, blob) => pedir('readwrite', s => s.put(blob, k)),
     leer: k => pedir('readonly', s => s.get(k)),
     quitar: k => pedir('readwrite', s => s.delete(k)),
+    // Se vacía en vez de borrar la base: borrarla queda en espera y luego se lleva las fotos nuevas
+    vaciar: () => pedir('readwrite', s => s.clear()),
   };
 })();
 

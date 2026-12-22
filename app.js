@@ -69,7 +69,10 @@ function avisar(texto) {
   setTimeout(() => t.remove(), 2600);
 }
 
-function guardarYMostrar(texto = 'Guardado') { guardar(); render(); avisar('✓ ' + texto); }
+// Cierra también las ventanas que quedaron debajo: su contenido ya es viejo
+function guardarYMostrar(texto = 'Guardado') {
+  guardar(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); render(); avisar('✓ ' + texto);
+}
 
 // ---------- Navegación ----------
 function render() {
@@ -643,7 +646,7 @@ const ACC = {
   },
   borrarTodo: async () => {
     if (!await confirmar('Se borran TODOS los carros, el calendario y los recibos de este aparato. ¿Ya descargó una copia?', 'Sí, borrar todo')) return;
-    D = nuevoEstado(); indexedDB.deleteDatabase('flota-fotos'); guardarYMostrar('Todo borrado');
+    D = nuevoEstado(); await Fotos.vaciar(); guardarYMostrar('Todo borrado');
   },
 };
 

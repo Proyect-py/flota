@@ -17,11 +17,10 @@ const decimal = n => (Math.round(n * 10) / 10).toLocaleString('es-CO');
 const sumarMeses = (s, n) => { const d = aFecha(s); d.setMonth(d.getMonth() + n); return iso(d); };
 const tieneKm = m => m.ultimoKm !== '' && m.ultimoKm != null;
 
-// Lee números escritos a la colombiana: "150.000" → 150000, "12,5" → 12.5
+// Galones y rendimiento llevan decimales: "12,5" y "12.5" → 12.5; "12.345" (así sale en la bomba) → 12.345
 function numero(v) {
-  let s = String(v ?? '').trim().replace(/[\s$]/g, '');
+  let s = String(v ?? '').trim().replace(/\s/g, '');
   if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
-  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
   return Number(s) || 0;
 }
 // Pesos y kilómetros van sin decimales: "150.000", "150,000" y "$150000" → 150000
@@ -32,7 +31,9 @@ function normalizar() {
   for (const c of D.carros) {
     c.lecturas ??= []; c.combustible ??= 'ACPM'; c.tanque ??= ''; c.rendimientoManual ??= '';
     c.mant ??= MANT_BASE.map(([nombre, cadaKm, cadaMeses]) => ({ id: uid(), nombre, cadaKm, cadaMeses, ultimoKm: '', ultimaFecha: '' }));
+    c.recibos.forEach(r => r.id ??= uid());
   }
+  D.bombas.forEach(b => b.abonos.forEach(a => a.id ??= uid()));
 }
 
 // ---------- Kilometraje ----------
@@ -144,7 +145,7 @@ function subMecanica(c) {
 
 // ---------- Pestaña Combustible ----------
 function subCombustible(c) {
-  const n = nivelCombustible(c), r = rendimiento(c), ts = tanqueos(c).reverse();
+  const n = nivelCombustible(c), r = rendimiento(c), ts = tanqueos(c).sort(masNuevo);
   const mes = hoy().slice(0, 7), delMes = ts.filter(t => t.fecha.startsWith(mes));
   const kmMes = kmEntre(c, mes + '-01', hoy()), valorMes = delMes.reduce((s, t) => s + t.monto, 0);
   const k = n && (n.pct < .1 ? 'mal' : n.pct < .25 ? 'pronto' : 'ok');

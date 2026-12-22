@@ -2,7 +2,7 @@
 // Cuentas: recibos (gastos) de cada carro, cuadro de gastos por carro y concepto,
 // cuentas prepagadas en bombas y liquidación de viajes (anticipo del conductor contra sus recibos).
 
-Object.assign(ui, { cMes: hoy().slice(0, 7), cModo: 'mes', cCarro: '', cuadro: null });
+Object.assign(ui, { cMes: hoy().slice(0, 7), cModo: 'mes', cCarro: '', cuadro: null, gMes: hoy().slice(0, 7), gModo: 'mes' });
 
 const sum = xs => xs.reduce((s, x) => s + (x || 0), 0);
 const suma = rs => sum(rs.map(r => r.monto));
@@ -10,6 +10,13 @@ const columna = k => D.conceptos.includes(k) ? k : (D.conceptos.includes('Varios
 const conceptosCon = k => !k || D.conceptos.includes(k) ? D.conceptos : [...D.conceptos, k];
 const nombrePago = r => r.pago?.startsWith('bomba:') ? (D.bombas.find(b => 'bomba:' + b.id === r.pago)?.nombre || 'Bomba')
   : r.pago === 'conductor' ? 'Conductor (viaje)' : 'Empresa';
+// Quién puso la plata: 'empresa', 'conductor' o 'bomba:…'. Cada recibo cae en uno solo.
+const clavePago = r => r.pago === 'conductor' || r.pago?.startsWith('bomba:') ? r.pago : 'empresa';
+const porConcepto = rs => D.conceptos.map(k => [k, suma(rs.filter(r => columna(r.concepto) === k))]).filter(([, v]) => v);
+const porPago = rs => ['empresa', 'conductor', ...new Set(rs.map(clavePago).filter(k => k.startsWith('bomba:')))]
+  .map(k => [nombrePago({ pago: k }), suma(rs.filter(r => clavePago(r) === k))]).filter(([, v]) => v);
+const nombreMes = m => mayus(aFecha(m + '-01').toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }));
+const liquidado = r => D.viajes.find(v => v.id === r.viaje)?.estado === 'liquidado';
 const viajesAbiertos = c => D.viajes.filter(v => v.carro === c.id && v.estado !== 'liquidado');
 const opciones = (nombre, items, valor) => `<select name="${nombre}">${items.map(([k, t]) => `<option value="${esc(k)}"${k === valor ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
 
@@ -18,11 +25,19 @@ function descargar(texto, nombre, tipo) {
   a.click();
 }
 
+// Excel en español separa las columnas con punto y coma; el texto que empieza por = + - @ lo tomaría como fórmula
+function descargarCsv(filas, nombre) {
+  const celda = x => `"${(typeof x === 'string' ? x.replace(/^(?=[=+\-@])/, "'") : String(x)).replace(/"/g, '""')}"`;
+  descargar('\ufeff' + filas.map(f => f.map(celda).join(';')).join('\r\n'), `${nombre.toLowerCase().replace(/\s+/g, '-')}.csv`, 'text/csv');
+  avisar('✓ Descargado: se abre con Excel');
+}
+
 // ---------- Recibos ----------
 function dlgRecibo(c, r, pre = {}) {
-  const nuevo = !r, abierto = viajesAbiertos(c)[0];
+  // Si el carro andaba de viaje en esa fecha, se propone como gasto del viaje
+  const nuevo = !r, abierto = viajesAbiertos(c).find(v => v.salida <= (pre.fecha || hoy()));
   r ??= { fecha: hoy(), concepto: D.conceptos[0], monto: '', nota: '', foto: '', pago: abierto ? 'conductor' : 'empresa', viaje: abierto?.id || '', lleno: true, ...pre };
-  const viajes = D.viajes.filter(v => v.carro === c.id && (v.estado !== 'liquidado' || v.id === r.viaje));
+  const viajes = D.viajes.filter(v => v.id === r.viaje || v.carro === c.id && v.estado !== 'liquidado');
   // "El conductor" solo tiene sentido con un viaje: es la plata del anticipo que luego se liquida
   const pagos = [['empresa', 'La empresa'], ...(viajes.length || r.pago === 'conductor' ? [['conductor', 'El conductor, con la plata del viaje']] : []),
     ...D.bombas.map(b => ['bomba:' + b.id, `Cuenta en ${b.nombre}`])];
@@ -48,7 +63,7 @@ function dlgRecibo(c, r, pre = {}) {
       if (!monto) return avisar('Escriba el valor'), false;
       if (v.pago === 'conductor' && !v.viaje) return avisar('Elija de qué viaje es, o ponga que pagó la empresa'), false;
       const destino = carro(v.carro) || c, movido = destino !== c;
-      if (movido && v.viaje) return avisar('El viaje es de este carro: ponga "No" en viaje antes de pasar el recibo a otro carro'), false;
+      if (movido && v.viaje && D.viajes.find(x => x.id === v.viaje)?.carro !== destino.id) return avisar('El viaje es de este carro: ponga "No" en viaje antes de pasar el recibo a otro carro'), false;
       if (v.archivo?.size) {
         const clave = r.foto || uid();
         await Fotos.poner(clave, await comprimir(v.archivo));
@@ -63,6 +78,7 @@ function dlgRecibo(c, r, pre = {}) {
       if (m && (!m.ultimaFecha || r.fecha >= m.ultimaFecha)) Object.assign(m, { ultimaFecha: r.fecha, ultimoKm: r.km || m.ultimoKm });
       if (nuevo) c.recibos.push({ id: uid(), ...r });
       else if (movido) { c.recibos = c.recibos.filter(x => x !== r); destino.recibos.push(r); }
+      ui.gMes = r.fecha.slice(0, 7);
       guardarYMostrar(movido ? `Recibo pasado a ${destino.placa}` : 'Gasto guardado');
     }, { guardar: nuevo ? 'Guardar gasto' : 'Guardar' });
   const concepto = $('select[name=concepto]', d);
@@ -78,46 +94,57 @@ function dlgRecibo(c, r, pre = {}) {
 }
 
 function dlgVerRecibo(c, r) {
-  const v = D.viajes.find(x => x.id === r.viaje);
+  const v = D.viajes.find(x => x.id === r.viaje), cerrado = liquidado(r);
   const linea = (t, x) => x ? `<div><dt>${t}</dt><dd>${x}</dd></div>` : '';
   dialogo(`${pesos(r.monto)} · ${esc(r.concepto)}`, `
     ${r.foto ? `<img class="foto-grande" data-foto="${r.foto}" alt="Foto del recibo">` : ''}
     <dl class="datos">${linea('Carro', esc(c.placa))}${linea('Fecha', fmtFecha(r.fecha))}${linea('Pagó', esc(nombrePago(r)))}
       ${linea('Galones', r.galones ? decimal(r.galones) + (r.lleno ? ' (tanque lleno)' : '') : '')}${linea('Kilometraje', r.km ? miles(r.km) + ' km' : '')}
-      ${linea('Viaje', v ? esc('A ' + v.destino) : '')}${linea('Nota', esc(r.nota))}</dl>`, null, {
-    botones: [
+      ${linea('Viaje', v ? esc('A ' + v.destino) : '')}${linea('Nota', esc(r.nota))}</dl>
+    ${cerrado ? '<p class="ayuda">El viaje ya está liquidado. Para cambiar este gasto, primero hay que volver a abrir el viaje.</p>' : ''}`, null, {
+    botones: cerrado ? [] : [
       { texto: 'Editar', accion: () => dlgRecibo(c, r) },
-      {
+      ...!puede('borrarRecibo') ? [] : [{
         texto: 'Borrar', clase: 'peligro-sec', accion: async () => {
           if (!await confirmar('¿Borrar este gasto y su foto?')) return false;
           if (r.foto) await Fotos.quitar(r.foto);
           c.recibos = c.recibos.filter(x => x !== r); guardarYMostrar('Borrado');
         }
-      }]
+      }]]
   });
   cargarFotos();
 }
 
+// Sin carro (viajes), cada recibo busca el suyo
 const tablaGastos = (c, rs) => `<div class="tabla-simple"><table>
   <thead><tr><th>Fecha</th><th>Concepto</th><th>Pagó</th><th class="der">Valor</th><th><span class="oculto">Foto</span></th></tr></thead>
-  <tbody>${rs.map(r => `<tr data-acc="verRecibo" data-id="${c.id}" data-r="${r.id}"><td>${fmtFecha(r.fecha)}</td>
+  <tbody>${rs.map(r => `<tr data-acc="verRecibo" data-id="${(c || D.carros.find(x => x.recibos.includes(r))).id}" data-r="${r.id}"><td>${fmtFecha(r.fecha)}</td>
     <td>${esc(r.concepto)}${r.galones ? ` · ${decimal(r.galones)} gal` : ''}</td><td>${esc(nombrePago(r))}</td>
     <td class="der">${pesos(r.monto)}</td><td>${r.foto ? icono('camara') : ''}</td></tr>`).join('')}</tbody></table></div>`;
 
-// Pestaña "Gastos" del carro
+// Pestaña "Gastos" del carro: un mes (o todos), en qué se gastó y quién pagó. Las dos sumas dan lo mismo.
+const gastosVistos = c => c.recibos.filter(r => ui.gModo === 'todo' || r.fecha.startsWith(ui.gMes)).sort(masNuevo);
+const resumenGastos = (titulo, filas) => `<section class="tarjeta resumen-gastos"><h2>${titulo}</h2><table class="cuentas-viaje">
+  ${filas.map(([t, x]) => `<tr><td>${esc(t)}</td><td class="der">${pesos(x)}</td></tr>`).join('')}
+  <tr class="resultado"><td>Total</td><td class="der">${pesos(sum(filas.map(([, x]) => x)))}</td></tr></table></section>`;
+
 function subRecibos(c) {
-  const mes = hoy().slice(0, 7), porMes = {};
-  c.recibos.slice().sort((a, b) => b.fecha.localeCompare(a.fecha)).forEach(r => (porMes[r.fecha.slice(0, 7)] ??= []).push(r));
-  const delMes = porMes[mes] || [];
-  const porConcepto = D.conceptos.map(k => [k, suma(delMes.filter(r => columna(r.concepto) === k))]).filter(([, v]) => v);
-  const nombreMes = m => mayus(aFecha(m + '-01').toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }));
-  return `<div class="totales">
-      <div><span>Gastos de este mes</span><b>${pesos(suma(delMes))}</b></div>
+  const todo = ui.gModo === 'todo', rs = gastosVistos(c), porMes = {};
+  rs.forEach(r => (porMes[r.fecha.slice(0, 7)] ??= []).push(r));
+  const ultimo = c.recibos.map(r => r.fecha.slice(0, 7)).filter(m => m < ui.gMes).sort().at(-1);
+  return `<div class="barra">
+      ${todo ? '<h2>Todos los meses</h2>' : `<div class="mes"><button class="btn sec" data-acc="gMes" data-n="-1" aria-label="Mes anterior">${icono('atras')}</button><h2>${nombreMes(ui.gMes)}</h2>
+        <button class="btn sec voltear" data-acc="gMes" data-n="1" aria-label="Mes siguiente">${icono('atras')}</button></div>`}
+      <div class="chips">${[['mes', 'Un mes'], ['todo', 'Todos los meses']].map(([k, t]) => `<button class="chip" data-acc="gModo" data-v="${k}" aria-pressed="${ui.gModo === k}">${t}</button>`).join('')}</div></div>
+    <div class="totales">
+      ${todo ? '' : `<div><span>Gastos de ${nombreMes(ui.gMes).toLowerCase()}</span><b>${pesos(suma(rs))}</b></div>`}
       <div><span>Total de todos los gastos</span><b>${pesos(suma(c.recibos))}</b></div></div>
-    ${porConcepto.length ? `<div class="leyenda">${porConcepto.map(([k, v]) => `<span class="pildora libre">${esc(k)}: <b>${pesos(v)}</b></span>`).join('')}</div>` : ''}
-    <div class="botonera tope"><button class="btn grande" data-acc="recibo" data-id="${c.id}">${icono('camara')} Añadir gasto o recibo</button></div>
-    ${Object.entries(porMes).map(([m, rs]) => `<h2 class="grupo">${nombreMes(m)} <small>${pesos(suma(rs))}</small></h2>${tablaGastos(c, rs)}`).join('')
-    || '<p class="nada">Todavía no hay gastos. Toque "Añadir gasto" y tómele una foto al recibo.</p>'}`;
+    ${rs.length ? `<div class="tarjetas">${resumenGastos('¿En qué se gastó?', porConcepto(rs))}${resumenGastos('¿Quién pagó?', porPago(rs))}</div>` : ''}
+    <div class="botonera"><button class="btn grande" data-acc="recibo" data-id="${c.id}">${icono('camara')} Añadir gasto o recibo</button>
+      ${rs.length ? `<button class="btn sec" data-acc="csvCarro" data-id="${c.id}">Descargar para Excel</button>` : ''}</div>
+    ${Object.entries(porMes).map(([m, xs]) => `<h2 class="grupo">${nombreMes(m)} <small>${pesos(suma(xs))}</small></h2>${tablaGastos(c, xs)}`).join('')
+    || (c.recibos.length ? `<p class="nada">No hay gastos de ${nombreMes(ui.gMes).toLowerCase()}.</p>${ultimo ? `<button class="btn sec" data-acc="gVer" data-m="${ultimo}">Ver ${nombreMes(ultimo).toLowerCase()}</button>` : ''}`
+      : '<p class="nada">Todavía no hay gastos. Toque "Añadir gasto" y tómele una foto al recibo.</p>')}`;
 }
 
 // ---------- Pantalla Cuentas ----------
@@ -132,16 +159,18 @@ function vCuentas(sub) {
 function subCuadro() {
   const [y, m] = ui.cMes.split('-').map(Number);
   const modos = [['mes', 'Un mes'], ['anio', 'Todo el año'], ['carro', 'Un carro mes a mes']];
+  // Los retirados siguen aquí mientras tengan recibos
+  const conCuentas = [...activos(), ...retirados().filter(c => c.recibos.length)];
   let filas, titulo;
   if (ui.cModo === 'carro') {
-    const c = carro(ui.cCarro) || activos()[0];
+    const c = carro(ui.cCarro) || conCuentas[0];
     titulo = String(y);
     filas = c ? Array.from({ length: 12 }, (_, i) => ({ etq: mayus(new Date(y, i, 1).toLocaleDateString('es-CO', { month: 'long' })), c, desde: `${y}-${pad(i + 1)}-01`, hasta: iso(new Date(y, i + 1, 0)) })) : [];
   } else {
     const anual = ui.cModo === 'anio', desde = anual ? `${y}-01-01` : `${ui.cMes}-01`, hasta = anual ? `${y}-12-31` : iso(new Date(y, m, 0));
     titulo = anual ? String(y) : mayus(new Date(y, m - 1, 1).toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }));
     filas = D.carros.filter(c => !c.retirado || c.recibos.some(r => r.fecha >= desde && r.fecha <= hasta))
-      .sort((a, b) => a.placa.localeCompare(b.placa)).map(c => ({ etq: placa(c.placa), c, desde, hasta }));
+      .sort((a, b) => a.placa.localeCompare(b.placa)).map(c => ({ etq: placa(c.placa) + (c.retirado ? ' <small>retirado</small>' : ''), c, desde, hasta }));
   }
   const datos = filas.map(f => {
     const rs = f.c.recibos.filter(r => r.fecha >= f.desde && r.fecha <= f.hasta);
@@ -157,13 +186,13 @@ function subCuadro() {
       <div class="mes"><button class="btn sec" data-acc="cMes" data-n="-1" aria-label="Anterior">${icono('atras')}</button><h2>${titulo}</h2>
         <button class="btn sec voltear" data-acc="cMes" data-n="1" aria-label="Siguiente">${icono('atras')}</button></div>
       <div class="chips">${modos.map(([k, t]) => `<button class="chip" data-acc="cModo" data-v="${k}" aria-pressed="${ui.cModo === k}">${t}</button>`).join('')}</div></div>
-    ${ui.cModo === 'carro' ? `<label class="sel-contrato">Carro <select data-ui="cCarro">${activos().map(c =>
-      `<option value="${c.id}"${c === (carro(ui.cCarro) || activos()[0]) ? ' selected' : ''}>${esc(c.placa)}</option>`).join('')}</select></label>` : ''}
-    <p class="ayuda">Valores en pesos. Toque una casilla para ver sus recibos o añadir uno.</p>
+    ${ui.cModo === 'carro' ? `<label class="sel-contrato">Carro <select data-ui="cCarro">${conCuentas.map(c =>
+      `<option value="${c.id}"${c === (carro(ui.cCarro) || conCuentas[0]) ? ' selected' : ''}>${esc(c.placa)}${c.retirado ? ' (retirado)' : ''}</option>`).join('')}</select></label>` : ''}
+    <p class="ayuda">Valores en pesos. Toque una casilla para ver sus recibos o añadir uno, o ${{ mes: 'la placa para ver las cuentas de ese carro', anio: 'la placa para ver ese carro mes a mes', carro: 'el mes para ver sus cuentas completas' }[ui.cModo]}.</p>
     <div class="tabla cuadro" tabindex="0" aria-label="Cuadro de gastos"><table>
       <thead><tr><th class="esquina">${ui.cModo === 'carro' ? 'Mes' : 'Carro'}</th>${D.conceptos.map(k => `<th>${esc(k)}</th>`).join('')}
         <th class="tot">Total</th><th>Km</th><th>Gasto por km</th></tr></thead>
-      <tbody>${datos.map((d, i) => `<tr><th scope="row">${d.etq}</th>${d.vals.map((v, j) => `<td><button data-acc="celda" data-i="${i}" data-j="${j}">${n(v)}</button></td>`).join('')}
+      <tbody>${datos.map((d, i) => `<tr><th scope="row"><a href="#/carro/${d.c.id}/recibos" data-acc="cuentasCarro" data-i="${i}">${d.etq}</a></th>${d.vals.map((v, j) => `<td><button data-acc="celda" data-i="${i}" data-j="${j}">${n(v)}</button></td>`).join('')}
         <td class="tot">${n(d.total)}</td><td>${d.km ? miles(d.km) : '<span class="cero">–</span>'}</td><td>${porKm(d.total, d.km)}</td></tr>`).join('')}</tbody>
       <tfoot><tr><th scope="row">Total</th>${totCol.map(v => `<td>${n(v)}</td>`).join('')}<td class="tot">${n(total)}</td>
         <td>${km ? miles(km) : '<span class="cero">–</span>'}</td><td>${porKm(total, km)}</td></tr></tfoot></table></div>
@@ -171,7 +200,7 @@ function subCuadro() {
 }
 
 function dlgCelda(d, k) {
-  const rs = d.c.recibos.filter(r => r.fecha >= d.desde && r.fecha <= d.hasta && columna(r.concepto) === k).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const rs = d.c.recibos.filter(r => r.fecha >= d.desde && r.fecha <= d.hasta && columna(r.concepto) === k).sort(masNuevo);
   const fecha = hoy() >= d.desde && hoy() <= d.hasta ? hoy() : d.desde;
   dialogo(`${placa(d.c.placa)} ${esc(k)}`, rs.length ? `${tablaGastos(d.c, rs)}<p class="grande">Total: <b>${pesos(suma(rs))}</b></p>` : '<p class="nada">No hay gastos en esta casilla.</p>', null,
     { botones: [{ texto: `${icono('mas')} Añadir gasto`, clase: '', accion: () => dlgRecibo(d.c, null, { concepto: k, fecha }) }] });
@@ -200,13 +229,15 @@ function subBombas() {
 }
 
 function movimientosBomba(b, s) {
-  const movs = [...b.abonos.map(a => ({ fecha: a.fecha, txt: a.nota || 'Abono', valor: a.valor })),
-  ...s.cargos.map(r => ({ fecha: r.fecha, txt: `${r.c.placa} · ${r.galones ? decimal(r.galones) + ' galones' : r.concepto}`, valor: -r.monto }))]
-    .sort((x, y) => x.fecha.localeCompare(y.fecha) || y.valor - x.valor);
+  // Del más viejo al más nuevo para llevar el saldo; en un mismo día, primero los abonos
+  const movs = [...b.abonos.map(a => ({ id: a.id, fecha: a.fecha, txt: a.nota || 'Abono', valor: a.valor, abre: `data-acc="abonar" data-id="${b.id}" data-a="${a.id}"` })),
+  ...s.cargos.map(r => ({ id: r.id, fecha: r.fecha, txt: `${r.c.placa} · ${r.galones ? decimal(r.galones) + ' galones' : r.concepto}`, valor: -r.monto, abre: `data-acc="verRecibo" data-id="${r.c.id}" data-r="${r.id}"` }))]
+    .sort((x, y) => x.fecha.localeCompare(y.fecha) || (y.valor > 0) - (x.valor > 0) || x.id.localeCompare(y.id));
   let saldo = 0;
   movs.forEach(m => m.saldo = saldo += m.valor);
-  return `<div class="tabla-simple"><table><thead><tr><th>Fecha</th><th>Movimiento</th><th class="der">Valor</th><th class="der">Saldo</th></tr></thead>
-    <tbody>${movs.reverse().map(m => `<tr><td>${fmtFecha(m.fecha)}</td><td>${esc(m.txt)}</td>
+  return `<p class="ayuda">Toque un abono para corregirlo o borrarlo, o un tanqueo para ver su recibo.</p>
+    <div class="tabla-simple"><table><thead><tr><th>Fecha</th><th>Movimiento</th><th class="der">Valor</th><th class="der">Saldo</th></tr></thead>
+    <tbody>${movs.reverse().map(m => `<tr ${m.abre}><td>${fmtFecha(m.fecha)}</td><td>${esc(m.txt)}</td>
       <td class="der ${m.valor < 0 ? 'neg' : 'pos'}">${m.valor < 0 ? '−' : '+'} ${pesos(Math.abs(m.valor))}</td><td class="der">${pesos(m.saldo)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
@@ -234,21 +265,32 @@ function dlgBomba(b) {
   });
 }
 
-function dlgAbono(b) {
-  dialogo(`Abonar a ${esc(b.nombre)}`, `<div class="dos">
-      ${campo('Valor (pesos)', entrada('valor', '', 'required inputmode="numeric" placeholder="Ej: 2.000.000"'))}
-      ${campo('Fecha', `<input type="date" name="fecha" value="${hoy()}" required>`)}</div>
-    ${campo('Nota', entrada('nota', '', 'placeholder="Ej: transferencia"'))}`,
+function dlgAbono(b, a) {
+  const nuevo = !a;
+  a ??= { fecha: hoy(), valor: '', nota: '' };
+  dialogo(`${nuevo ? 'Abonar a' : 'Corregir abono a'} ${esc(b.nombre)}`, `<div class="dos">
+      ${campo('Valor (pesos)', entrada('valor', a.valor ? miles(a.valor) : '', 'required inputmode="numeric" placeholder="Ej: 2.000.000"'))}
+      ${campo('Fecha', `<input type="date" name="fecha" value="${a.fecha}" required>`)}</div>
+    ${campo('Nota', entrada('nota', a.nota, 'placeholder="Ej: transferencia"'))}`,
     v => {
-      if (!numero(v.valor)) return avisar('Escriba el valor'), false;
-      b.abonos.push({ id: uid(), fecha: v.fecha, valor: numero(v.valor), nota: v.nota.trim() || 'Abono' });
-      guardarYMostrar('Abono anotado');
-    }, { guardar: 'Abonar' });
+      if (!entero(v.valor)) return avisar('Escriba el valor'), false;
+      Object.assign(a, { fecha: v.fecha, valor: entero(v.valor), nota: v.nota.trim() || 'Abono' });
+      if (nuevo) b.abonos.push({ id: uid(), ...a });
+      guardarYMostrar(nuevo ? 'Abono anotado' : 'Abono corregido');
+    }, {
+    guardar: nuevo ? 'Abonar' : 'Guardar', botones: nuevo ? [] : [{
+      texto: 'Borrar', clase: 'peligro-sec', accion: async () => {
+        if (!await confirmar(`¿Borrar el abono de ${pesos(a.valor)} del ${fmtFecha(a.fecha)}?`)) return false;
+        b.abonos = b.abonos.filter(x => x !== a); guardarYMostrar('Abono borrado');
+      }
+    }]
+  });
 }
 
 // ---------- Viajes y liquidaciones ----------
 function cuentasViaje(v) {
-  const c = carro(v.carro), gs = c ? c.recibos.filter(r => r.viaje === v.id).sort((a, b) => a.fecha.localeCompare(b.fecha)) : [];
+  // Se buscan en todos los carros: antes se podía cambiar el carro del viaje y dejar los recibos en el otro
+  const c = carro(v.carro), gs = D.carros.flatMap(x => x.recibos.filter(r => r.viaje === v.id)).sort(masNuevo);
   const delConductor = suma(gs.filter(r => r.pago === 'conductor')), otros = suma(gs.filter(r => r.pago !== 'conductor'));
   const costo = delConductor + otros, km = v.kmRegreso > v.kmSalida ? v.kmRegreso - v.kmSalida : 0;
   return { c, gs, delConductor, otros, costo, km, saldo: (v.anticipo || 0) - delConductor, utilidad: v.cobrado ? v.cobrado - costo : null };
@@ -277,7 +319,7 @@ function vViaje(id) {
   if (!v) return '<p class="nada">Ese viaje no existe.</p>';
   const k = cuentasViaje(v), abierto = v.estado !== 'liquidado', gerencia = puede('liquidar');
   const fila = (t, x, cls = '') => `<tr class="${cls}"><td>${t}</td><td class="der">${x}</td></tr>`;
-  const porConcepto = [...new Set(k.gs.map(r => r.concepto))].map(c => [c, suma(k.gs.filter(r => r.concepto === c))]);
+  const conceptos = [...new Set(k.gs.map(r => r.concepto))].map(c => [c, suma(k.gs.filter(r => r.concepto === c))]);
   return `<a class="volver" href="#/cuentas/viajes">${icono('atras')} Viajes</a>
   <div class="cabecera-contrato"><span class="etq ${abierto ? 'contrato' : ''}">${abierto ? 'En viaje' : `Liquidado el ${fmtFecha(v.liquidadoEl)}`}</span>
     <h1>Viaje a ${esc(v.destino)}</h1>
@@ -290,18 +332,19 @@ function vViaje(id) {
       ${fila(k.saldo >= 0 ? (abierto ? 'Le queda de la plata del viaje' : 'El conductor debe devolver') : 'La empresa le debe al conductor', pesos(Math.abs(k.saldo)), 'resultado ' + (k.saldo >= 0 ? 'ok' : 'mal'))}
     </table>
     ${gerencia ? `<h2>Cuánto costó el viaje</h2><table class="cuentas-viaje">
-      ${porConcepto.map(([c, x]) => fila(esc(c), pesos(x))).join('')}
+      ${conceptos.map(([c, x]) => fila(esc(c), pesos(x))).join('')}
       ${fila('Costo total del viaje', pesos(k.costo), 'resultado')}
       ${v.cobrado ? fila('Valor cobrado al cliente', pesos(v.cobrado)) + fila(k.utilidad >= 0 ? 'Ganancia del viaje' : 'Pérdida del viaje', pesos(Math.abs(k.utilidad)), 'resultado ' + (k.utilidad >= 0 ? 'ok' : 'mal')) : ''}
       ${k.km ? fila('Kilómetros recorridos', miles(k.km) + ' km') + fila('Costo por km', pesos(k.costo / k.km)) : ''}</table>` : ''}
   </section>
   <h2 class="grupo">Gastos del viaje <small>${k.gs.length}</small></h2>
-  ${k.gs.length ? tablaGastos(k.c, k.gs) : '<p class="nada">Todavía no hay recibos de este viaje.</p>'}
+  ${k.gs.length ? tablaGastos(null, k.gs) : '<p class="nada">Todavía no hay recibos de este viaje.</p>'}
   <div class="botonera no-imprimir">
-    ${k.c ? `<button class="btn" data-acc="gastoViaje" data-id="${v.id}">${icono('camara')} Añadir gasto del viaje</button>` : ''}
+    ${k.c && abierto ? `<button class="btn" data-acc="gastoViaje" data-id="${v.id}">${icono('camara')} Añadir gasto del viaje</button>` : ''}
     ${gerencia && abierto ? `<button class="btn sec" data-acc="liquidar" data-id="${v.id}">${icono('check')} Liquidar y cerrar</button>` : ''}
     <button class="btn sec" data-acc="imprimir">Imprimir</button>
-    ${gerencia ? `<button class="btn sec" data-acc="viaje" data-id="${v.id}">Editar datos</button>
+    ${gerencia ? `${abierto ? `<button class="btn sec" data-acc="viaje" data-id="${v.id}">Editar datos</button>`
+      : `<button class="btn sec" data-acc="reabrir" data-id="${v.id}">Volver a abrir</button>`}
       <button class="btn peligro-sec" data-acc="borrarViaje" data-id="${v.id}">Borrar</button>` : ''}</div>`;
 }
 
@@ -312,7 +355,7 @@ function dlgViaje(v) {
   dialogo(nuevo ? 'Nuevo viaje' : 'Editar viaje', `
     ${campo('¿A dónde va?', entrada('destino', v.destino, 'required placeholder="Ej: Melgar"'))}
     <div class="dos">
-      ${campo('Carro', opciones('carro', activos().map(c => [c.id, `${c.placa} · ${c.tipo}`]), v.carro))}
+      ${campo('Carro', opciones('carro', D.carros.filter(c => !c.retirado || c.id === v.carro).sort((a, b) => a.placa.localeCompare(b.placa)).map(c => [c.id, `${c.placa} · ${c.tipo}`]), v.carro))}
       ${campo('Conductor', entrada('conductor', v.conductor, 'list="lista-conductores" placeholder="Vacío = el del carro"'))}
       ${campo('Sale el', `<input type="date" name="salida" value="${v.salida}" required>`)}
       ${campo('Regresa el', `<input type="date" name="regreso" value="${v.regreso || ''}">`)}
@@ -323,14 +366,26 @@ function dlgViaje(v) {
     <datalist id="lista-conductores">${conductores.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     ${nuevo ? casilla('calendario', true, 'Anotar el carro como ocupado en el calendario esos días') : ''}
     ${campo('Nota', entrada('nota', v.nota))}`,
-    x => {
-      const c = carro(x.carro);
+    async x => {
+      const c = carro(x.carro), cambia = !nuevo && x.carro !== v.carro;
       if (x.regreso && x.regreso < x.salida) return avisar('"Regresa" tiene que ser después de "Sale"'), false;
+      if (cambia) {
+        const { gs } = cuentasViaje(v);
+        if (gs.length && !await confirmar(`${gs.length === 1 ? 'El recibo' : `Los ${gs.length} recibos`} de este viaje también ${gs.length === 1 ? 'pasa' : 'pasan'} a ${esc(c.placa)}, para que la liquidación siga completa.`, 'Sí, pasar')) return false;
+        // El kilometraje de salida era del otro carro, a menos que lo hayan cambiado aquí mismo
+        if (entero(x.kmSalida) === v.kmSalida) x.kmSalida = '';
+      }
       Object.assign(v, {
         destino: x.destino.trim(), carro: x.carro, conductor: x.conductor.trim() || c?.conductor || '', salida: x.salida, regreso: x.regreso,
         anticipo: entero(x.anticipo), cobrado: entero(x.cobrado), kmSalida: entero(x.kmSalida) || (c ? kmActual(c) : 0), contrato: x.contrato, nota: x.nota.trim(),
       });
-      if (!nuevo) return guardarYMostrar();
+      if (cambia) {
+        const gs = cuentasViaje(v).gs.filter(r => !c.recibos.includes(r));
+        D.carros.forEach(o => o.recibos = o.recibos.filter(r => !gs.includes(r)));
+        gs.forEach(r => r.mant = ''); // los mantenimientos son de cada carro
+        c.recibos.push(...gs);
+      }
+      if (!nuevo) return guardarYMostrar(cambia ? `Viaje pasado a ${c.placa}` : undefined);
       Object.assign(v, { id: uid(), estado: 'abierto', kmRegreso: 0, liquidadoEl: '' });
       D.viajes.push(v);
       if (x.calendario && c) for (let d = v.salida; d <= (v.regreso || v.salida) && diasHasta(d) - diasHasta(v.salida) < 60; d = sumarDias(d, 1))
@@ -346,10 +401,11 @@ function dlgLiquidar(v) {
     <p class="grande">${k.saldo >= 0 ? `El conductor debe devolver <b>${pesos(k.saldo)}</b>.` : `La empresa le debe al conductor <b>${pesos(-k.saldo)}</b>.`}</p>
     <p class="ayuda">Revise que estén todos los recibos del viaje antes de cerrar.</p>
     <div class="dos">
-      ${campo('Kilometraje al regresar', entrada('km', '', `inputmode="numeric" placeholder="${v.kmSalida ? 'Salió con ' + miles(v.kmSalida) : 'Ej: 86.000'}"`))}
+      ${campo('Kilometraje al regresar', entrada('km', v.kmRegreso ? miles(v.kmRegreso) : '', `inputmode="numeric" placeholder="${v.kmSalida ? 'Salió con ' + miles(v.kmSalida) : 'Ej: 86.000'}"`))}
       ${campo('Fecha de regreso', `<input type="date" name="regreso" value="${v.regreso && v.regreso <= hoy() ? v.regreso : hoy()}" required>`)}</div>`,
     x => {
       const km = entero(x.km);
+      if (x.regreso < v.salida) return avisar(`El viaje salió el ${fmtFecha(v.salida)}: la fecha de regreso no puede ser antes`), false;
       if (km && v.kmSalida && km < v.kmSalida) return avisar('El kilometraje de regreso es menor que el de salida'), false;
       Object.assign(v, { estado: 'liquidado', liquidadoEl: hoy(), regreso: x.regreso, kmRegreso: km });
       if (km && k.c && km > kmActual(k.c)) k.c.lecturas.push({ fecha: x.regreso, km, nota: 'Regreso del viaje a ' + v.destino });
@@ -380,20 +436,40 @@ Object.assign(ACC, {
     render();
   },
   cModo: ({ v }) => { ui.cModo = v; render(); },
+  // Del cuadro a las cuentas de un carro: del año a sus meses, y del mes a sus recibos
+  cuentasCarro: ({ i }) => {
+    const d = ui.cuadro.datos[i];
+    if (ui.cModo === 'anio') { Object.assign(ui, { cModo: 'carro', cCarro: d.c.id }); return render(); }
+    Object.assign(ui, { gModo: 'mes', gMes: d.desde.slice(0, 7) });
+    location.hash = `#/carro/${d.c.id}/recibos`;
+  },
+  gMes: ({ n }) => { const [y, m] = ui.gMes.split('-').map(Number); ui.gMes = iso(new Date(y, m - 1 + +n, 1)).slice(0, 7); render(); },
+  gModo: ({ v }) => { ui.gModo = v; render(); },
+  gVer: ({ m }) => { ui.gMes = m; render(); },
+  csvCarro: ({ id }) => {
+    const c = carro(id), rs = gastosVistos(c).reverse(), coma = n => n ? String(n).replace('.', ',') : '';
+    descargarCsv([['Fecha', 'Carro', 'Concepto', 'Valor', 'Quién pagó', 'Viaje', 'Galones', 'Kilometraje', 'Nota'],
+      ...rs.map(r => [r.fecha, c.placa, r.concepto, r.monto, nombrePago(r), D.viajes.find(v => v.id === r.viaje)?.destino || '', coma(r.galones), r.km || '', r.nota || '']),
+      ['Total', '', '', suma(rs), '', '', '', '', '']], `gastos-${c.placa}-${ui.gModo === 'todo' ? 'todos' : ui.gMes}`);
+  },
   celda: ({ i, j }) => dlgCelda(ui.cuadro.datos[i], D.conceptos[j]),
   csv: () => {
     const { titulo, datos } = ui.cuadro, cols = D.conceptos, limpio = s => s.replace(/<[^>]+>/g, '');
     const filas = [['', ...cols, 'Total', 'Km', 'Gasto por km'],
     ...datos.map(d => [limpio(d.etq), ...d.vals, d.total, d.km || '', d.km ? Math.round(d.total / d.km) : '']),
     ['Total', ...cols.map((_, i) => sum(datos.map(d => d.vals[i]))), sum(datos.map(d => d.total)), sum(datos.map(d => d.km)) || '', '']];
-    descargar('\ufeff' + filas.map(f => f.map(x => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\r\n'), `cuentas-${titulo.toLowerCase().replace(/\s+/g, '-')}.csv`, 'text/csv');
-    avisar('✓ Descargado: se abre con Excel');
+    descargarCsv(filas, `cuentas-${ui.cModo === 'carro' && datos[0] ? datos[0].c.placa + '-' : ''}${titulo}`);
   },
   bomba: ({ id }) => dlgBomba(D.bombas.find(b => b.id === id)),
-  abonar: ({ id }) => dlgAbono(D.bombas.find(b => b.id === id)),
+  abonar: ({ id, a }) => { const b = D.bombas.find(b => b.id === id); dlgAbono(b, b.abonos.find(x => x.id === a)); },
   viaje: ({ id }) => dlgViaje(D.viajes.find(v => v.id === id)),
   gastoViaje: ({ id }) => { const v = D.viajes.find(x => x.id === id); dlgRecibo(carro(v.carro), null, { viaje: v.id, pago: 'conductor' }); },
   liquidar: ({ id }) => dlgLiquidar(D.viajes.find(v => v.id === id)),
+  reabrir: async ({ id }) => {
+    const v = D.viajes.find(x => x.id === id);
+    if (!await confirmar(`¿Volver a abrir el viaje a ${esc(v.destino)}? Se podrán cambiar sus gastos y habrá que liquidarlo otra vez.`, 'Sí, abrir')) return;
+    Object.assign(v, { estado: 'abierto', liquidadoEl: '' }); guardarYMostrar('Viaje abierto otra vez');
+  },
   imprimir: () => window.print(),
   borrarViaje: async ({ id }) => {
     const v = D.viajes.find(x => x.id === id);
