@@ -31,9 +31,11 @@ function archivosApp() {
   for (const f of ['comun.js', 'nube.js', 'nube.css']) meter('/nube/' + f, path.join(AQUI, f));
   const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8')
     .replace('</head>', '  <meta name="robots" content="noindex">\n  <link rel="stylesheet" href="nube/nube.css">\n</head>')
-    .replace('</body>', '  <script src="nube/comun.js"></script>\n  <script src="nube/nube.js"></script>\n</body>');
+    .replace('</body>', '  <script src="nube/comun.js"></script>\n  <script src="nube/nube.js"></script>\n</body>')
+    // Cada archivo lleva su propia marca: ningún celular mezcla unos viejos con otros nuevos
+    .replace(/(src|href)="([^"#:?]+)(?:\?[^"]*)?"/g, (todo, a, x) => m.has('/' + x) && !x.endsWith('manifest.json') ? `${a}="${x}?v=${huella(m.get('/' + x).datos).slice(0, 10)}"` : todo);
   m.set('/', { datos: Buffer.from(html), tipo: TIPOS['.html'], texto: true });
-  const locales = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map(x => x[1]).filter(x => m.has('/' + x));
+  const locales = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map(x => x[1]).filter(x => m.has('/' + x.split('?')[0]));
   const version = huella([...m].map(([u, a]) => u + huella(a.datos)).join()).slice(0, 12);
   // Guarda la app para abrir sin señal. Lo de /api nunca pasa por aquí.
   const sw = `const VERSION = 'flota-nube-${version}', ARCHIVOS = ${JSON.stringify(['./', ...new Set(locales)])};

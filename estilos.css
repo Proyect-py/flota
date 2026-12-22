@@ -395,3 +395,242 @@ dialog .gastos { box-shadow: none; border: 1px solid var(--linea); }
 .sugeridos { margin: -.4rem 0 1rem; }
 .sugeridos .chip { font-size: .88rem; min-height: 2.4rem; }
 @media (max-width: 600px) { .marca b { font-size: min(1.3rem, 5.2vw); } .fila { flex-wrap: wrap; } .fila .texto { min-width: min(9rem, 40%); } }
+
+/* ---- Menú de cuatro pestañas y pantalla de celular ----
+   Hasta 899 px el menú va abajo con cuatro pestañas, y FUEC y Recorridos pasan a un selector dentro de Contratos.
+   En el celular todo se mide con la letra base (rem): al bajarla se achican juntos letra, botones y espacios,
+   y "Tamaño de la letra" en Ajustes los vuelve a agrandar. */
+.solo-cel, .tira, .segmento, .btn.filtrar { display: none; }
+.extra:not(.filtros) { display: contents; }
+.listas summary { display: none; }
+.hechos > summary::after, .listas > summary::after { content: ""; width: .5em; height: .5em; margin: -.25em 0 0 .6em; border: solid var(--suave); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+details[open] > summary::after { transform: rotate(225deg); margin-top: .25em; }
+@media (max-width: 899px) {
+  .menu a { flex: 1; font-size: .78rem; }
+  .menu a[data-v=contratos]:not([hidden]) ~ .aparte { display: none; }
+  .menu a.dentro { color: var(--primario); background: #e8eef7; box-shadow: inset 0 3px 0 var(--primario); }
+  .segmento { display: flex; gap: .25rem; padding: .25rem; margin-bottom: .8rem; background: #e1e7ef; border-radius: 12px; }
+  .segmento a { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: .35rem; min-height: 2.7rem; padding: .2rem .4rem; border-radius: 9px; color: var(--suave); font-weight: 650; text-decoration: none; }
+  .segmento a[aria-current] { background: #fff; color: var(--primario); box-shadow: var(--sombra); }
+}
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {
+  :root { font-size: 15px; --radio: 12px; }
+  html[data-letra="grande"] { font-size: 19px; }
+  html[data-letra="enorme"] { font-size: 23px; }
+  body { line-height: 1.35; padding-bottom: calc(4.6rem + env(safe-area-inset-bottom)); }
+  main { padding: .7rem .75rem; }
+  h1 { font-size: 1.3rem; margin: 0 0 .6rem; }
+  h2 { font-size: 1.08rem; }
+  .solo-pc { display: none !important; }
+  span.solo-cel { display: inline; } p.solo-cel { display: block; } td.solo-cel, th.solo-cel { display: table-cell; }
+  /* El nombre de la pantalla ya está en la pestaña: queda solo para lectores de pantalla */
+  .sobra { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .etq.repetida { display: none; }
+
+  /* Arriba y menú */
+  .arriba { padding: .4rem .75rem; padding-top: max(.4rem, env(safe-area-inset-top)); }
+  .marca img { width: 1.9rem; height: 1.9rem; }
+  .marca b { font-size: min(1.1rem, 4.3vw); letter-spacing: .05em; overflow: hidden; text-overflow: ellipsis; }
+  .marca .nombre-empresa { min-width: 0; }
+  .marca .nombre-empresa > span { display: none; }
+  .btn-ajustes { min-height: 2.6rem; min-width: min(2.8rem, 12vw); padding-inline: .5rem; flex: none; justify-content: center; border-color: transparent; background: rgb(255 255 255 / .12); }
+  .cuenta { font-size: max(11px, .68rem); min-width: 1.25rem; height: 1.25rem; top: -.5rem; right: -.95rem; }
+  .arriba .btn-ajustes:has(.cuenta:not([hidden])) { padding-right: 1.15rem; }
+  .menu a { min-height: 3.6rem; padding: .3rem .1rem; gap: .1rem; font-size: min(max(12px, .8rem), 4vw); }
+  .menu a .ico { width: 1.55rem; height: 1.55rem; }
+  .toast { bottom: calc(4.6rem + env(safe-area-inset-bottom)); padding: .6rem 1.1rem; width: max-content; max-width: calc(100% - 1.5rem); text-align: center; }
+
+  /* Botones y formularios */
+  .btn { min-height: 2.8rem; padding: .4rem .9rem; border-width: 1.5px; border-radius: 10px; }
+  .btn.grande { min-height: 3rem; font-size: 1.02rem; max-width: none; }
+  .btn.chico { min-height: 2.6rem; padding: .3rem .7rem; }
+  .btn.filtrar { display: inline-flex; }
+  .btn.filtrar[aria-expanded="true"] { background: #e8eef7; }
+  .btn.filtrar .num { background: var(--primario); }
+  .botonera { gap: .45rem; margin-top: .8rem; }
+  .botonera .btn { flex: 1 1 auto; }
+  .botonera .peligro-sec { flex-grow: 0; }
+  .botonera.tope { margin-bottom: .8rem; }
+  .botonera + .datos, .btn + .campo { margin-top: .8rem; }
+  .chips { gap: .4rem; }
+  .chip { min-height: 2.6rem; padding: .25rem .8rem; border-width: 1.5px; font-size: .95rem; }
+  .sugeridos .chip { min-height: 2.5rem; padding: .2rem .65rem; }
+  input, select, textarea { min-height: 2.8rem; padding: .35rem .6rem; border-width: 1.5px; font-size: max(16px, 1rem); } /* con menos de 16 px, el iPhone acerca la pantalla al escribir */
+  .campo { margin-bottom: .7rem; }
+  .campo > span, .opciones legend { margin-bottom: .2rem; }
+  .campo small, .ayuda { font-size: max(12px, .86rem); margin: .2rem 0 0; }
+  .dos { gap: 0 .6rem; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); align-items: end; }
+  .dos:has(small) { align-items: start; }
+  .casilla { min-height: 2.7rem; margin-bottom: .3rem; }
+  .opciones { gap: .4rem; margin-bottom: .8rem; }
+  .opcion span { min-height: 2.7rem; padding: .3rem .8rem; border-width: 1.5px; }
+
+  /* Ventanas */
+  dialog { border-radius: 14px; }
+  dialog header { padding: .55rem .6rem .55rem .9rem; }
+  dialog h2 { gap: .4rem; }
+  .cerrar { width: 2.7rem; height: 2.7rem; font-size: 1.05rem; }
+  .cuerpo { padding: .8rem .9rem; }
+  dialog footer { padding: .6rem .9rem; gap: .45rem; }
+  dialog footer .hueco { display: none; }
+  dialog footer .btn { flex: 1 1 auto; padding-inline: .4rem; font-size: min(1rem, 4.7vw); }
+  .subir-foto { min-height: 5rem; border-width: 2px; padding: .7rem; margin-bottom: .8rem; gap: .25rem; }
+  .subir-foto .ico { width: 2rem; height: 2rem; }
+
+  /* Calendario */
+  .tira { display: flex; align-items: center; gap: .5rem; min-height: 2.7rem; padding: .3rem .7rem; margin-bottom: .6rem; border-radius: 10px; background: var(--pronto-f); color: var(--pronto); text-decoration: none; }
+  .tira.mal { background: var(--mal-f); color: var(--mal); }
+  .tira b { flex: 1; } .tira span { font-weight: 650; }
+  .tira .ico:last-child { transform: scaleX(-1); margin-left: -.3rem; }
+  .resumen-hoy { gap: .35rem; padding: 0; margin-bottom: .6rem; background: none; box-shadow: none; }
+  .resumen-hoy > span:first-child { margin-right: .1rem; }
+  .resumen-hoy .filtrar { margin-left: auto; }
+  .pildora.tipo { min-height: 2.4rem; padding: .2rem .55rem; }
+  .barra { gap: .5rem; }
+  .mes { width: 100%; flex-wrap: nowrap; gap: .4rem; }
+  .mes h2 { flex: 1; min-width: 0; font-size: min(1.08rem, 4.7vw); }
+  .mes .btn { padding: .3rem .7rem; }
+  .extra:not(.filtros) { display: grid; gap: .6rem; width: 100%; padding: .6rem; background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); }
+  .extra.plegado { display: none; }
+  .sel-contrato select, .selects select { max-width: 100%; min-width: 0; flex: 1; }
+  .selects { display: grid; gap: .5rem; }
+  .selects label { justify-content: space-between; }
+  .tabla { max-height: calc(100dvh - 11rem); min-height: 0; margin-top: .3rem; }
+  .tabla thead th { min-width: 3.3rem; padding: .2rem 0; }
+  .tabla thead th span { font-size: max(11px, .72rem); }
+  .tabla thead th b { font-size: 1rem; }
+  .tabla td button { width: 3.3rem; height: 3rem; font-size: max(10.5px, .7rem); line-height: 1.1; padding: .1rem; }
+  .tabla .esquina { padding-left: .5rem; }
+  .tabla tbody th a { padding: .25rem .4rem; gap: .05rem; }
+  .tabla tbody th small { font-size: max(11px, .74rem); }
+  .tabla .placa { font-size: .85rem; padding: 0 .3rem; border-width: 2px; }
+  .leyenda { align-items: center; gap: .35rem; margin-top: .5rem; }
+  .placa { border-width: 2px; padding: .05rem .4rem; font-size: .92rem; }
+  .placa.grande { font-size: 1.15rem; padding: .2rem .5rem; border-width: 2.5px; border-radius: 7px; }
+  .badge, .etq, .pildora { font-size: max(12px, .82rem); padding: .1rem .55rem; }
+
+  /* Tarjetas y listas */
+  .titulo { gap: .5rem; }
+  .titulo .btn { min-height: 2.6rem; padding: .3rem .7rem; }
+  .titulo.accion .btn:not(.filtrar) { flex: 1 1 auto; }
+  .filtros { gap: .5rem; margin-bottom: .7rem; }
+  .filtros:not(.extra) { grid-template-columns: 1fr auto; }
+  .filtros > .extra { grid-column: 1 / -1; }
+  .filtros.extra { padding: .6rem; background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); }
+  .buscar { border-width: 1.5px; padding-left: .6rem; min-width: 0; }
+  .buscar input { min-height: 2.5rem; min-width: 0; text-overflow: ellipsis; }
+  .btn.filtrar { min-height: 2.6rem; padding: .3rem .7rem; font-size: .95rem; }
+  .grupo { margin: 1rem 0 .45rem; padding-bottom: .15rem; border-bottom-width: 1px; }
+  .tarjetas { gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); }
+  .tarjeta { padding: .65rem .75rem; border-width: 1px; }
+  .carro { gap: .25rem .7rem; }
+  .carro .info span { font-size: .88rem; }
+  .carro .estados { gap: .3rem; margin-top: .1rem; }
+  .tarjeta.contrato, .tarjeta.recorrido { gap: .2rem; }
+  .tarjeta.contrato .nombre, .tarjeta.recorrido .nombre { font-size: 1.05rem; }
+  .placas { gap: .3rem; margin-top: .1rem; align-items: center; }
+  .vacio { padding: 1.5rem .5rem; gap: .6rem; }
+  .vacio > .ico { width: 3rem; height: 3rem; }
+  .cartel { padding: .7rem .8rem; margin-bottom: .8rem; }
+  .cartel p { margin-bottom: .4rem; } p.cartel { margin-bottom: .8rem; }
+  .nada { padding: .5rem 0; font-size: 1rem; margin: 0; }
+  .filas { gap: .4rem; margin-bottom: .8rem; }
+  .fila { gap: .4rem .65rem; padding: .5rem .65rem; border-left-width: 4px; }
+  .fila .texto { gap: .1rem; min-width: min(8rem, 50%); overflow-wrap: break-word; }
+  .fila.enlace .texto, .fila:has(> .marcar) .texto { min-width: 0; }
+  .fila .texto small { font-size: .86rem; }
+  .fila .badge { border-radius: 9px; }
+  .fila .placa { font-size: .84rem; padding-inline: .3rem; }
+  .fila .btn.chico { padding-inline: .55rem; font-size: .88rem; }
+  .fila.enlace, .fila:has(> .marcar) { flex-wrap: nowrap; }
+  .fila .mover .btn { min-height: 2.5rem; }
+  .abre { gap: .65rem; min-width: min(11rem, 100%); }
+  .en-carro .placa { display: none; } /* ya estamos en la ficha de ese carro */
+  .marcar { width: 2.6rem; height: 2.6rem; border-width: 2px; }
+  .nuevo-pendiente { grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: 0 .6rem; padding: .7rem .75rem 0; margin-bottom: .8rem; }
+  .nuevo-pendiente > :first-child, .nuevo-pendiente .btn { grid-column: 1 / -1; }
+  .nuevo-pendiente .btn { margin-bottom: .75rem; }
+  .hechos summary, .listas summary { min-height: 2.7rem; }
+
+  /* Ficha del carro */
+  .volver { min-height: 2.4rem; margin-top: -.4rem; }
+  .cabecera-carro { flex-wrap: nowrap; gap: .7rem; margin-bottom: .7rem; }
+  .cabecera-carro > div { min-width: 0; }
+  .cabecera-carro h1 { font-size: 1.15rem; }
+  .cabecera-carro p { margin: .1rem 0 0; font-size: .88rem; }
+  .cabecera-carro .etq { padding: 0; background: none; font: inherit; color: inherit; }
+  .cabecera-contrato { margin-bottom: .7rem; }
+  .cabecera-contrato h1 { margin: .2rem 0 .1rem; }
+  .pestanas, .pestanas.tres { gap: .3rem; border-bottom: 0; margin-bottom: .8rem; }
+  .pestanas, .pestanas.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html:is([data-letra=grande], [data-letra=enorme]) .pestanas:not(.tres) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pestanas.tres a { font-size: min(.92rem, 4.4vw) !important; }
+  .segmento a { font-size: min(1rem, 4.4vw); padding-inline: .2rem; }
+  .pestanas a { flex-wrap: nowrap; min-height: 2.6rem; margin: 0; padding: .2rem; font-size: .92rem; background: #fff; border: 1.5px solid var(--linea); border-radius: 9px; }
+  .pestanas a[aria-current] { background: var(--primario); border-color: var(--primario); color: #fff; }
+  .num { min-width: 1.3rem; height: 1.3rem; font-size: max(11px, .72rem); flex: none; }
+  .totales { gap: .45rem; margin-bottom: .8rem; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); }
+  .totales div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .totales div { padding: .55rem .75rem; }
+  .totales span, .totales small { font-size: .86rem; }
+  .totales b { font-size: 1.2rem; }
+  .datos { grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr)); gap: .4rem; }
+  .datos div { padding: .4rem .65rem; min-width: 0; overflow-wrap: anywhere; }
+  .datos dt { font-size: .82rem; }
+  .proximos li { margin-bottom: .2rem; }
+  .ajuste { margin-bottom: .7rem; }
+  .ajuste p { margin: .3rem 0 .6rem; }
+  .botones-grandes { gap: .45rem; margin-bottom: .8rem; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); }
+
+  .botones-grandes .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+  /* Combustible, cuentas y gastos */
+  .tanque { padding: .7rem .8rem; margin-bottom: .6rem; border-left-width: 5px; }
+  .tanque p { margin: .3rem 0; }
+  .medidor { height: 1.3rem; }
+  .cuadro { max-height: calc(100dvh - 14rem); }
+  .cuadro thead th { min-width: 5.9rem; padding: .35rem .4rem; font-size: max(12px, .82rem); }
+  .cuadro tbody th, .cuadro tfoot th { padding: .1rem .5rem; }
+  .cuadro tbody th a { padding: 0; min-height: 2.7rem; justify-content: center; }
+  .cuadro td, .cuadro td:has(button) { padding: 0 .4rem; font-size: .92rem; }
+  .cuadro td button { min-width: 5.1rem; height: 2.7rem; font-size: .92rem; }
+  .cuadro tfoot td, .cuadro tfoot th { height: 2.6rem; }
+  .tarjeta.bomba { gap: .15rem; border-left-width: 5px; }
+  .tarjeta.bomba .saldo { font-size: 1.35rem; }
+  .tarjeta.bomba p { margin: .2rem 0; }
+  .tarjeta.bomba .botonera { width: 100%; margin-top: .4rem; }
+  .gasto { gap: .6rem; padding: .4rem .65rem; }
+  .mini { width: 2.5rem; height: 2.9rem; border-radius: 6px; }
+  .carpeta { margin-bottom: .45rem; }
+  .carpeta summary { min-height: 3.1rem; padding: .35rem .65rem; gap: .5rem; }
+  .carpeta summary .que b, .carpeta summary .valor { font-size: 1rem; }
+  .liquidacion h2 { margin: .2rem 0 .3rem; }
+  .cuentas-viaje { margin-bottom: .6rem; }
+  .cuentas-viaje td { padding: .4rem .1rem; }
+  .cuentas-viaje .resultado td { font-size: 1.05rem; }
+
+  /* Mapa */
+  .mapa { height: min(38vh, 320px); margin-bottom: .7rem; }
+  .mapa.alto { height: min(48vh, 420px); margin: 0; }
+  .paradas { padding-left: 1.3rem; }
+  .paradas li { margin-bottom: .25rem; }
+  .editor { gap: .3rem; grid-template-columns: minmax(0, 1fr); }
+  .campos-parada .hora { flex-wrap: wrap; gap: .2rem .5rem; }
+  .campos-parada input, .campos-parada .hora input { min-width: 0; max-width: 100%; }
+  .paradas.edit { gap: .4rem; }
+  .paradas.edit li { gap: .45rem; padding: .45rem; }
+  .paradas.edit .btn { min-width: 2.4rem; padding: .2rem; }
+  .num-parada { width: 1.8rem; height: 1.8rem; }
+  .buscar-dir { gap: .4rem; }
+  .buscar-dir input { flex: 1; min-width: 0; }
+}
+/* Con la letra muy grande la placa va encima del texto, para no dejarlo en una tira angosta */
+@media (max-width: 460px) {
+  html[data-letra=enorme] :is(.carro, .fila.enlace:has(> .placa, > .etq)) { display: grid; grid-template-columns: 1fr auto; }
+  html[data-letra=enorme] :is(.carro, .fila.enlace) > :is(.placa, .etq) { grid-column: 1 / -1; justify-self: start; }
+  html[data-letra=enorme] .carro .info { grid-column: 1 / -1; }
+  html[data-letra=enorme] .abre { flex-direction: column; align-items: flex-start; gap: .3rem; }
+  html[data-letra=enorme] .cabecera-carro { flex-wrap: wrap; gap: .3rem .7rem; }
+  html[data-letra=enorme] .fila:has(> .marcar) { flex-wrap: wrap; }
+}
+@media (max-width: 700px) { .listas summary { display: flex; align-items: center; font-weight: 650; cursor: pointer; } }

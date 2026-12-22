@@ -33,7 +33,8 @@ const hoy = () => iso(new Date());
 const aFecha = s => new Date(s + 'T00:00');
 const sumarDias = (s, n) => { const d = aFecha(s); d.setDate(d.getDate() + n); return iso(d); };
 const diasHasta = s => Math.round((aFecha(s) - aFecha(hoy())) / 864e5);
-const fmtFecha = s => s ? aFecha(s).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+// Corta para que quepa: "22 dic", y con el año si no es el de hoy o si se pide
+const fmtFecha = (s, conAnio = false) => s ? aFecha(s).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', ...conAnio || s.slice(0, 4) !== hoy().slice(0, 4) ? { year: 'numeric' } : {} }).replaceAll(' de ', ' ') : '';
 
 // ---------- Consultas ----------
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);

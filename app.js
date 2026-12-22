@@ -20,11 +20,12 @@ const ICONOS = {
   camara: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
   buscar: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  filtrar: '<path d="M3 6h18M7 12h10M10 18h4"/>',
 };
 const icono = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[n]}</svg>`;
 
 // Estado de la pantalla (no se guarda)
-const ui = { mes: hoy().slice(0, 7), vinc: '', buscar: '', puestos: '', agrupar: 'vinculacion', tipoC: '', verTerm: false, contratoCal: '' };
+const ui = { mes: hoy().slice(0, 7), vinc: '', buscar: '', puestos: '', agrupar: 'vinculacion', tipoC: '', verTerm: false, contratoCal: '', filtros: false };
 const despues = [];
 
 // ---------- Ayudas para formularios ----------
@@ -77,6 +78,18 @@ function guardarYMostrar(texto = 'Guardado') {
 }
 
 // ---------- Navegación ----------
+// En el celular abajo solo van cuatro pestañas: FUEC y Recorridos se abren dentro de Contratos.
+// En el computador hay espacio y siguen arriba, cada una con su botón.
+const EN_CONTRATOS = ['contratos', 'fuecs', 'recorridos'];
+function secciones(v) {
+  const toca = activos().flatMap(unidades).filter(u => u.avisar).length;
+  return `<nav class="segmento" aria-label="Contratos, FUEC y recorridos">${[['contratos', 'Contratos'], ['fuecs', 'FUEC', toca], ['recorridos', 'Recorridos']].map(([k, t, n]) =>
+    `<a href="#/${k}"${k === v ? ' aria-current="page"' : ''}>${t}${n ? `<span class="num" aria-label="${n} por sacar">${n}</span>` : ''}</a>`).join('')}</nav>`;
+}
+// En el celular los filtros se abren con este botón, que dice cuántos hay puestos
+const btnFiltrar = n => `<button class="btn sec chico filtrar" data-acc="filtros" aria-expanded="${ui.filtros}">${icono('filtrar')} Filtrar${n ? `<span class="num">${n}</span>` : ''}</button>`;
+const plegable = () => ui.filtros ? '' : ' plegado';
+
 function render() {
   document.documentElement.dataset.letra = D.letra;
   window.normalizar?.();
@@ -88,10 +101,11 @@ function render() {
     recorridos: () => vRecorridos(), recorrido: () => vRecorrido(id, sub),
     fuecs: () => vFuecs(id), fuec: () => vFuec(id) };
   window.limpiarMapa?.();
-  $('#main').innerHTML = (vistas[v] || vCalendario)();
+  $('#main').innerHTML = (EN_CONTRATOS.includes(v) && grupo() !== 'trabajador' ? secciones(v) : '') + (vistas[v] || vCalendario)();
   const activa = { carro: 'carros', historial: 'carros', contrato: 'contratos', recorrido: 'recorridos', viaje: 'cuentas', fuec: 'fuecs' }[v] || v;
   window.aplicarPerfil?.();
   document.querySelectorAll('[data-v]').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === activa));
+  $('.menu [data-v=contratos]').classList.toggle('dentro', EN_CONTRATOS.includes(activa));
   const n = avisos().filter(a => a.nivel !== 'info').length;
   $('#cuenta').textContent = n || '';
   $('#cuenta').hidden = !n;
@@ -119,7 +133,7 @@ function vCalendario() {
   const [y, m] = ui.mes.split('-').map(Number);
   const dias = Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => iso(new Date(y, m - 1, i + 1)));
   const h = hoy();
-  const mesTexto = mayus(new Date(y, m - 1, 1).toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }));
+  const mesTexto = nombreMes(ui.mes);
   const cuenta = { ocupado: 0, taller: 0, nodisp: 0 };
   activos().forEach(c => { const a = D.agenda[c.id + '|' + h]; if (a) cuenta[a.estado]++; });
   const libres = activos().length - cuenta.ocupado - cuenta.taller - cuenta.nodisp;
@@ -141,13 +155,16 @@ function vCalendario() {
     if (t && caja) caja.scrollLeft = t.offsetLeft - caja.clientWidth / 2;
   });
 
-  return `<h1>Calendario</h1>
+  const av = avisos(), urgentes = av.filter(a => a.nivel === 'mal').length, pronto = av.filter(a => a.nivel === 'pronto').length;
+  return `<h1 class="sobra">Calendario</h1>
+  ${urgentes + pronto ? `<a class="tira ${urgentes ? 'mal' : 'pronto'}" href="#/avisos">${icono('avisos')}<b>${[urgentes && plural(urgentes, 'urgente'), pronto && `${pronto} para pronto`].filter(Boolean).join(' · ')}</b><span>Ver</span>${icono('atras')}</a>` : ''}
   <div class="resumen-hoy">
     <span><b>Hoy</b> ${fmtFecha(h)}</span>
     <span class="pildora ocupado">${plural(cuenta.ocupado, 'ocupado')}</span>
     <span class="pildora libre">${plural(libres, 'libre')}</span>
     ${cuenta.taller ? `<span class="pildora taller">${cuenta.taller} en taller</span>` : ''}
     ${cuenta.nodisp ? `<span class="pildora nodisp">${cuenta.nodisp} no disponible</span>` : ''}
+    ${btnFiltrar(!!ui.vinc + !!ui.contratoCal)}
   </div>
   <div class="barra">
     <div class="mes">
@@ -156,11 +173,11 @@ function vCalendario() {
       <button class="btn sec voltear" data-acc="mes" data-n="1" aria-label="Mes siguiente">${icono('atras')}</button>
       <button class="btn sec" data-acc="mes" data-n="0">Hoy</button>
     </div>
-    ${chipsVinculacion()}
-    ${selContratoCal()}
+    <div class="extra${plegable()}">${chipsVinculacion()}${selContratoCal()}</div>
   </div>
-  <p class="ayuda">Toque un cuadrito para anotar si ese carro está ocupado ese día y en qué.</p>
+  <p class="ayuda solo-pc">Toque un cuadrito para anotar si ese carro está ocupado ese día y en qué.</p>
   <div class="tabla" tabindex="0" aria-label="Calendario de carros"><table><thead><tr><th class="esquina">Carro</th>${cabeza}</tr></thead><tbody>${filas}</tbody></table></div>
+  <p class="ayuda solo-cel">Toque un cuadrito para anotar en qué está ese carro ese día.</p>
   <div class="leyenda"><span class="pildora libre">Libre</span>${Object.entries(ESTADOS).map(([k, t]) => `<span class="pildora ${k}">${t}</span>`).join('')}</div>`;
 }
 
@@ -209,15 +226,16 @@ function vCarros() {
   const puestos = [...new Set(activos().map(c => c.puestos).filter(Boolean))].sort((a, b) => a - b);
   return `<div class="titulo"><h1>Carros <small>${activos().length}</small></h1>
     <div class="botonera sin-margen"><a class="btn sec" href="#/historial">${icono('historial')} Retirados (${retirados().length})</a>
-    <button class="btn" data-acc="nuevoCarro">${icono('mas')} Añadir carro</button></div></div>
+    <button class="btn" data-acc="nuevoCarro">${icono('mas')} <span>Añadir<span class="solo-pc"> carro</span></span></button></div></div>
   <div class="filtros">
     <label class="buscar">${icono('buscar')}<input type="search" data-ui="buscar" value="${esc(ui.buscar)}" placeholder="Buscar placa, conductor, número…" aria-label="Buscar"></label>
-    ${chipsVinculacion()}
+    ${btnFiltrar(!!ui.vinc + !!ui.puestos + (ui.agrupar !== 'vinculacion'))}
+    <div class="extra${plegable()}">${chipsVinculacion()}
     <div class="selects">
       <label>Puestos <select data-ui="puestos"><option value="">Todos</option>${puestos.map(p => `<option${String(p) === ui.puestos ? ' selected' : ''}>${p}</option>`).join('')}</select></label>
       <label>Dividir por <select data-ui="agrupar">${[['vinculacion', 'Vinculación'], ['puestos', 'Puestos'], ['tipo', 'Tipo de carro'], ['contrato', 'Contrato'], ['etiqueta', 'Etiqueta'], ['', 'No dividir']]
       .map(([k, t]) => `<option value="${k}"${k === ui.agrupar ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-    </div>
+    </div></div>
   </div>
   <div id="lista">${listaCarros()}</div>`;
 }
@@ -248,7 +266,7 @@ function tarjetaCarro(c) {
     <div class="info"><b>${esc([c.marca, c.linea].filter(Boolean).join(' ') || c.tipo)}</b>
       <span>${esc(c.tipo)} · ${c.puestos || '?'} puestos${c.interno ? ` · Nº ${esc(c.interno)}` : ''}</span>
       ${c.conductor ? `<span>Conductor: ${esc(c.conductor)}</span>` : ''}</div>
-    <div class="estados"><span class="etq">${esc(c.vinculacion)}</span>${nombresContratos(c).map(n => `<span class="etq contrato">${esc(n)}</span>`).join('')}
+    <div class="estados"><span class="etq${ui.agrupar === 'vinculacion' ? ' repetida' : ''}">${esc(c.vinculacion)}</span>${nombresContratos(c).map(n => `<span class="etq contrato">${esc(n)}</span>`).join('')}
       ${mal ? `<span class="badge mal">${plural(mal, 'papel vencido o pendiente', 'papeles vencidos o pendientes')}</span>` : ''}
       ${pronto ? `<span class="badge pronto">${plural(pronto, 'papel por revisar', 'papeles por revisar')}</span>` : ''}
       ${!mal && !pronto ? '<span class="badge ok">Papeles al día</span>' : ''}
@@ -305,7 +323,7 @@ function vCarro(id, sub = 'papeles') {
   ${c.retirado ? `<div class="aviso-retirado">Este carro fue retirado el ${fmtFecha(c.retirado.fecha)} (${esc(c.retirado.motivo)}).</div>` : ''}
   <div class="cabecera-carro">${placa(c.placa, true)}
     <div><h1>${esc([c.marca, c.linea, c.modelo].filter(Boolean).join(' ') || c.tipo)}</h1>
-    <p>${esc(c.tipo)} · ${c.puestos || '?'} puestos · <span class="etq">${esc(c.vinculacion)}</span>${c.interno ? ` · Nº interno ${esc(c.interno)}` : ''}</p></div></div>
+    <p>${esc(c.tipo)} · ${c.puestos || '?'} puestos · <span class="etq">${esc(c.vinculacion)}</span>${c.interno ? ` · Nº<span class="solo-pc"> interno</span>&nbsp;${esc(c.interno)}` : ''}</p></div></div>
   <nav class="pestanas" aria-label="Secciones del carro">${pestanas.map(([k, t, n]) =>
     `<a href="#/carro/${c.id}/${k}"${k === sub ? ' aria-current="page"' : ''}>${t}${n ? ` <span class="num">${n}</span>` : ''}</a>`).join('')}</nav>
   ${cuerpo(c)}`;
@@ -441,10 +459,10 @@ function vContratos() {
   const grupos = {};
   D.contratos.filter(k => vigente(k) !== ui.verTerm && (!ui.tipoC || k.tipo === ui.tipoC))
     .sort((a, b) => a.nombre.localeCompare(b.nombre)).forEach(k => (grupos[k.tipo] ??= []).push(k));
-  return `<div class="titulo"><h1>Contratos</h1><button class="btn" data-acc="nuevoContrato">${icono('mas')} Nuevo contrato</button></div>
+  return `<div class="titulo accion"><h1 class="sobra">Contratos</h1>${btnFiltrar(!!ui.tipoC + ui.verTerm)}<button class="btn" data-acc="nuevoContrato">${icono('mas')} Nuevo contrato</button></div>
   ${Object.keys(hoyPorTipo).length ? `<div class="resumen-hoy"><b>Hoy</b>${Object.entries(hoyPorTipo).map(([t, s]) =>
-    `<button class="pildora tipo" data-acc="tipoC" data-v="${esc(t)}">${plural(s.size, 'carro')} en ${esc(t.toLowerCase())}</button>`).join('')}</div>` : ''}
-  <div class="filtros">
+    `<button class="pildora tipo" data-acc="tipoC" data-v="${esc(t)}">${s.size}<span class="solo-pc"> ${s.size === 1 ? 'carro' : 'carros'}</span> en ${esc(t.toLowerCase())}</button>`).join('')}</div>` : ''}
+  <div class="filtros extra${plegable()}">
     <div class="chips" role="group" aria-label="Filtrar por tipo">${['', ...D.tiposContrato].map(t =>
       `<button class="chip" data-acc="tipoC" data-v="${esc(t)}" aria-pressed="${ui.tipoC === t}">${esc(t || 'Todos')}</button>`).join('')}</div>
     <div class="chips" role="group" aria-label="Vigentes o terminados">
@@ -461,7 +479,7 @@ function vContratos() {
 function tarjetaContrato(k) {
   const cs = k.carros.map(carro).filter(c => c && !c.retirado);
   return `<a class="tarjeta contrato" href="#/contrato/${k.id}">
-    <span class="etq">${esc(k.tipo)}</span><b class="nombre">${esc(k.nombre)}</b>
+    <span class="etq repetida">${esc(k.tipo)}</span><b class="nombre">${esc(k.nombre)}</b>
     <span class="fechas">${rangoTexto(k)} · ${plural(cs.length, 'carro')}</span>
     <div class="placas">${cs.map(c => placa(c.placa)).join('')}</div></a>`;
 }
@@ -610,12 +628,12 @@ function vAjustes() {
     `<label class="opcion libre"><input type="radio" name="letra" data-aj="letra" value="${k}"${D.letra === k ? ' checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>
     ${campo('Avisar cuando falten', `<select data-aj="aviso">${[7, 15, 30, 45, 60].map(n => `<option value="${n}"${D.aviso === n ? ' selected' : ''}>${n} días</option>`).join('')}</select>`, 'Es lo normal para todos los papeles. En cada papel se puede elegir otro.')}
   </section>
-  <section class="tarjeta ajuste">
+  <section class="tarjeta ajuste"><details class="listas"${matchMedia('(max-width: 700px)').matches ? '' : ' open'}><summary>Listas: vinculación, gastos, contratos y papeles</summary>
     ${campo('Tipos de vinculación', `<textarea data-aj="vinculaciones" rows="4">${esc(D.vinculaciones.join('\n'))}</textarea>`, 'Uno por renglón. Sirven para dividir los carros.')}
     ${campo('Conceptos de gastos (columnas del cuadro)', `<textarea data-aj="conceptos" rows="8">${esc(D.conceptos.join('\n'))}</textarea>`, 'Uno por renglón. Lo que no esté aquí se suma en "Varios".')}
     ${campo('Tipos de contrato', `<textarea data-aj="tiposContrato" rows="5">${esc(D.tiposContrato.join('\n'))}</textarea>`, 'Uno por renglón. Ej: Colegio, Empresa, Viaje.')}
     ${campo('Papeles que se le piden a cada carro nuevo', `<textarea data-aj="plantilla" rows="8">${esc(D.plantilla.join('\n'))}</textarea>`, 'Uno por renglón. No cambia los carros que ya existen.')}
-  </section>
+  </details></section>
   <section class="tarjeta ajuste">
     <h2>Copia de seguridad</h2>
     <p>Los datos están guardados en este aparato. Descargue una copia de vez en cuando para no perder nada.</p>
@@ -629,6 +647,7 @@ function vAjustes() {
 
 // ---------- Acciones de los botones ----------
 const ACC = {
+  filtros: () => { ui.filtros = !ui.filtros; render(); },
   mes: ({ n }) => {
     if (n === '0') ui.mes = hoy().slice(0, 7);
     else { const [y, m] = ui.mes.split('-').map(Number); ui.mes = iso(new Date(y, m - 1 + Number(n), 1)).slice(0, 7); }
@@ -726,7 +745,7 @@ document.addEventListener('submit', e => {
 
 // ---------- Arranque ----------
 cargar();
-window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { ui.filtros = false; render(); window.scrollTo(0, 0); });
 // Los avisos esperan a que carguen mecánica y cuentas, para contar también mantenimientos y bombas
 document.addEventListener('DOMContentLoaded', () => { render(); notificarSiToca(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) notificarSiToca(); });
