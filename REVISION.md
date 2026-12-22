@@ -112,10 +112,21 @@ borra (`fuecsViejos` y los datos de empresa, contratos y conductores siguen en l
 - **Cuándo no avisa:** si el FUEC llega hasta el fin del contrato, si el contrato terminó, si el carro se
   retiró o si tocaron "Ya no necesita otro".
 
+## Cuentas y datos compartidos (22-dic-2026)
+
+`servidor/` tiene el programa para que todos vean lo mismo con su propia cuenta (ver `servidor/LEEME.md`).
+**Todavía no está en línea.** La app publicada no lo carga: ningún archivo suyo cambió, y sigue guardando en cada aparato.
+
+- La familia ve todo; el conductor solo su carro, sus papeles y sus recibos, y lo decide el servidor.
+- `servidor/nube.js` se apoya en estos nombres de la app: `D`, `guardar`, `render`, `Fotos`, `ACC`, `dialogo`, `dlgPersona`,
+  `normalizar`, `notificarSiToca` y los botones por su `data-acc` (`cambiarPerfil`, `exportar`, `borrarTodo`, `ejemplo`). Si se
+  renombran, hay que cambiarlos ahí también. Un dato nuevo dentro de `D` que no esté en `servidor/comun.js` no se comparte.
+- Lo guardado antes en un celular se pasa con "Descargar copia" en la app de antes y "Traer lo de otro celular" en la nueva.
+
 ## Lo que falta
 
-1. **Seguridad real de los perfiles.** Solo cambian lo que se ve, y la clave de gerente queda en
-   el navegador. Llega con la nube y una cuenta para cada persona.
+1. **Seguridad real de los perfiles.** En la app publicada solo cambian lo que se ve, y la clave de gerente
+   queda en el navegador. Ya está hecha en `servidor/`; falta ponerlo en línea.
 2. **Calendario al cambiar el carro de un viaje.** Los días marcados se quedan en el carro anterior.
 3. **Kilometrajes mal anotados.** Una lectura del tablero no se puede corregir ni borrar, y una
    muy alta daña el rendimiento y los avisos de mantenimiento.

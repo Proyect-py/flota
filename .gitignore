@@ -27,3 +27,9 @@ documentos/
 .DS_Store
 .directory
 *.swp
+
+# Datos y copias del servidor con cuentas
+flota-datos*/
+*.db
+*.db-*
+*.tar

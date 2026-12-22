@@ -1,0 +1,74 @@
+# Flota con cuentas
+
+Un solo programa que sirve la app y guarda los datos de todos en un solo lugar. Necesita Node 22.13 o
+más nuevo y nada más. **La app publicada en GitHub Pages no lo usa** y sigue guardando en cada aparato.
+
+## Ponerlo a andar (Linux)
+
+```sh
+git clone https://github.com/Proyect-py/flota ~/flota-servidor
+cd ~/flota-servidor
+node servidor/flota.mjs            # queda en http://localhost:8787, solo para ese equipo
+```
+
+Para que tenga una dirección pública con https, sin que la familia instale nada (Tailscale Funnel):
+
+```sh
+tailscale funnel --bg 8787         # la primera vez pide aprobarlo en una página; muestra la dirección
+FLOTA_URL=https://LA-DIRECCION node servidor/flota.mjs link-dueño
+```
+
+El último comando muestra un link que crea **una** cuenta: la de quien administra. Desde ahí, en
+Ajustes, se mandan los links de registro.
+
+Para que prenda solo con el equipo:
+
+```sh
+mkdir -p ~/.config/systemd/user && cp servidor/flota.service ~/.config/systemd/user/
+systemctl --user enable --now flota && loginctl enable-linger
+```
+
+Actualizar: `git pull` y `systemctl --user restart flota`. El equipo no se puede dormir.
+
+En Android el programa debería correr igual en Termux (`pkg install nodejs-lts`), pero no se ha probado en
+un celular, y la app oficial de Tailscale para Android no trae Funnel.
+
+| Variable | Qué es | Normal |
+|---|---|---|
+| `FLOTA_DATOS` | carpeta de la base, las fotos y las copias. Nunca dentro del repositorio | `~/flota-datos` |
+| `FLOTA_PUERTO` | puerto en ese equipo | `8787` |
+| `FLOTA_URL` | dirección pública, para armar los links | `http://localhost:8787` |
+
+## Quién ve y cambia qué
+
+Lo decide el servidor (`permisos.mjs`); la pantalla solo esconde botones.
+
+- **Familia:** ve y cambia todo. Cualquiera puede mandarle a otro un link para poner una clave nueva.
+- **Quien administra** (familia): además prende o apaga el registro, da o quita accesos y descarga la copia completa.
+- **Conductor:** el carro que la familia le ponga en su ficha de Personas. Sin carro no ve ninguno.
+  - Ve: su carro, papeles, FUEC, calendario, recorridos, contratos (sin valor ni contacto) y sus viajes (sin lo cobrado).
+  - Recibos: los que subió él y los que la oficina anotó con la plata de su viaje. No ve los demás del carro.
+  - Puede subir recibos, corregir los suyos mientras el viaje no esté liquidado y anotar kilometraje. No borra.
+
+El registro usa dos links con claves de 256 bits. El de conductores nace apagado. "Cerrar el registro y elegir
+quién queda" quita el acceso a los demás y apaga los dos. Volver a prender uno saca un link nuevo.
+
+## Cómo se guarda
+
+- Cada carro, recibo, papel, día… es una ficha. El celular manda solo los campos que cambió, y si dos
+  personas cambian el mismo dato queda el último; lo anterior queda un año en la tabla `historial`.
+- Sin señal se sigue anotando, y se manda al volver. Lo borrado se guarda 90 días en la base.
+- Claves con scrypt (32 MB por intento). La sesión dura 180 días y se renueva sola. 8 intentos fallidos
+  por celular y conexión cada 15 minutos.
+- Solo escucha en `127.0.0.1`: hacia afuera solo sale por Funnel.
+
+## Copias
+
+- Cada día queda una de la base en `copias/` (14 días), en el mismo equipo. **Si ese equipo se daña, no sirve.**
+- Completa, con fotos: Ajustes → "Descargar copia completa", o `node servidor/flota.mjs copia /otra/parte/flota.tar`.
+- Restaurar, con Flota apagada: `node servidor/flota.mjs restaurar flota.tar`. Lo que había no se borra.
+- Quien administra y olvidó la clave: `node servidor/flota.mjs nueva-clave 3001234567`.
+
+## Pruebas
+
+`node --test servidor/pruebas/*.test.mjs`. Datos inventados y una carpeta temporal.

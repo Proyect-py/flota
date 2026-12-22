@@ -1,0 +1,13 @@
+# Para Linux con systemd. Copiar a ~/.config/systemd/user/flota.service
+[Unit]
+Description=Flota compartida
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/env node %h/flota-servidor/servidor/flota.mjs
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
