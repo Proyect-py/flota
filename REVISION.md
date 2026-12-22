@@ -63,15 +63,15 @@ haya un servidor o una nube compartida.
    dañados antes vuelven a cuadrar solos.
 4. **Viaje liquidado.** Queda cerrado: no se le añaden gastos, ni se editan sus datos o recibos,
    hasta tocar "Volver a abrir". El regreso no puede ser anterior a la salida.
-5. **Pestaña "Gastos" de cada carro.** Un mes (con flechas) o todos los meses, "En qué se
-   gastó" o "Quién pagó" con el mismo total, y "Descargar para Excel".
+5. **Pestaña "Gastos" de cada carro.** Un mes (con flechas) o todos los meses, organizado por
+   concepto, por quién pagó o por fecha, siempre con el mismo total, y "Descargar para Excel".
 6. **Cuadro.** Tocar la placa abre las cuentas de ese carro; en "Todo el año" baja a sus meses y
    de cada mes a sus recibos. Los retirados con recibos salen en "Un carro mes a mes".
 7. **Orden.** Todas las listas muestran lo más nuevo primero, y los del mismo día por hora de anotado.
 8. **Perfil de conductor.** Solo abre los viajes de su carro y no puede borrar recibos.
 
 9. **Recibos organizados.** En "Gastos" de cada carro van en carpetas que suman el total del mes:
-   por en qué se gastó, por quién pagó o por fecha. Cada gasto muestra la miniatura de su recibo y al
+   por concepto, por quién pagó o por fecha. Cada gasto muestra la miniatura de su recibo y al
    tocarlo se abre la foto en grande, desde el carro, el cuadro, los viajes, las bombas y el
    combustible. Si no tiene foto, lo dice y deja añadirla. Un recibo con `origen: 'whatsapp'` ya
    muestra "Llegó por: WhatsApp", para cuando exista esa parte.

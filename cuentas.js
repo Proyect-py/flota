@@ -131,7 +131,7 @@ const listaGastos = (c, rs, conFecha = false) => `<div class="gastos">${rs.map(r
 
 // Pestaña "Gastos" del carro: un mes (o todos), con los recibos en carpetas que suman el total
 const gastosVistos = c => c.recibos.filter(r => ui.gModo === 'todo' || r.fecha.startsWith(ui.gMes)).sort(masNuevo);
-const FORMAS = [['concepto', 'En qué se gastó'], ['pago', 'Quién pagó'], ['fecha', 'Por fecha']];
+const FORMAS = [['concepto', 'Concepto'], ['pago', 'Quién pagó'], ['fecha', 'Fecha']];
 
 // [nombre, recibos] de cada carpeta; cada recibo cae en una sola
 function carpetas(rs) {
@@ -161,7 +161,7 @@ function subRecibos(c) {
     <div class="totales"><div><span>${todo ? 'Total de todos los gastos' : `Gastos de ${nombre}`}</span><b>${pesos(suma(rs))}</b>
       <small>${plural(rs.length, 'gasto')}${sinFoto ? ` · ${sinFoto} sin foto del recibo` : ''}${todo ? '' : ` · Todos los meses suman ${pesos(suma(c.recibos))}`}</small></div></div>
     <div class="botonera tope"><button class="btn grande" data-acc="recibo" data-id="${c.id}">${icono('camara')} Añadir gasto o recibo</button></div>
-    ${rs.length ? `<h2 class="grupo">Recibos</h2><div class="chips formas" role="group" aria-label="Organizar por">${chips('gForma', ui.gForma, FORMAS)}</div>
+    ${rs.length ? `<div class="chips formas" role="group" aria-label="Organizar los recibos por">${chips('gForma', ui.gForma, FORMAS)}</div>
       ${ui.gForma === 'fecha' && !todo ? listaGastos(c, rs) : gs.map(g => carpeta(c, g, gs.length === 1)).join('')}
       <div class="botonera"><button class="btn sec" data-acc="csvCarro" data-id="${c.id}">Descargar para Excel</button></div>`
     : c.recibos.length ? `<p class="nada">No hay gastos de ${nombre}.</p>${ultimo ? `<button class="btn sec" data-acc="gVer" data-m="${ultimo}">Ver ${nombreMes(ultimo).toLowerCase()}</button>` : ''}`
