@@ -34,6 +34,8 @@ const lista = (nombre, opciones, valor) => `<select name="${nombre}">${opciones.
 const casilla = (nombre, marcada, texto) => `<label class="casilla"><input type="checkbox" name="${nombre}"${marcada ? ' checked' : ''}><span>${texto}</span></label>`;
 const placa = (texto, grande = false) => `<span class="placa${grande ? ' grande' : ''}">${esc(texto)}</span>`;
 
+const campoAviso = (x, normal, ayuda = '') => campo('¿Desde cuándo avisar?', opciones('avisa', [['', normal], ...AVISAR.map(([n, t]) => [String(n), t])], String(x.avisa ?? '')), ayuda);
+
 function dialogo(titulo, cuerpo, alGuardar, { guardar = 'Guardar', peligro = false, botones = [] } = {}) {
   const d = document.createElement('dialog');
   d.innerHTML = `<form>
@@ -312,7 +314,7 @@ function subPapeles(c) {
   const orden = { mal: 0, pronto: 1, ok: 2 };
   const docs = c.docs.map(d => ({ d, s: estadoDoc(d) })).sort((a, b) => orden[a.s.k] - orden[b.s.k]);
   return `<div class="filas">${docs.map(({ d, s }) => `<div class="fila ${s.k}">
-      <div class="texto"><b>${esc(d.nombre)}</b><span class="badge ${s.k}">${s.t}</span>${d.nota ? `<small>${esc(d.nota)}</small>` : ''}</div>
+      <div class="texto"><b>${esc(d.nombre)}</b><span class="badge ${s.k}">${s.t}</span>${s.k === 'ok' && d.vence && !d.noVence ? `<small>Avisa desde el ${fmtFecha(sumarDias(d.vence, -diasAviso(d, D.aviso)))}</small>` : ''}${d.nota ? `<small>${esc(d.nota)}</small>` : ''}</div>
       <button class="btn sec" data-acc="doc" data-id="${c.id}" data-d="${d.id}">Cambiar</button></div>`).join('') || '<p class="nada">Sin papeles.</p>'}</div>
     <button class="btn" data-acc="doc" data-id="${c.id}">${icono('mas')} Añadir otro papel</button>`;
 }
@@ -323,12 +325,18 @@ function dlgDoc(c, d) {
   dialogo(nuevo ? 'Añadir papel' : esc(d.nombre), `
     ${campo('Nombre del papel', entrada('nombre', d.nombre, 'required placeholder="Ej: SOAT"'))}
     ${campo('Fecha en que vence', `<input type="date" name="vence" value="${d.vence}">`)}
+    ${campoAviso(d, `Lo normal (${D.aviso} días antes)`, 'Desde ese día sale en Avisos, y el celular avisa al abrir la app.')}
+    ${casilla('todos', false, 'Usar este mismo aviso para este papel en todos los carros')}
     ${casilla('noVence', d.noVence, 'Este papel no vence')}
     ${casilla('falta', d.falta, 'Todavía no lo tenemos (queda como pendiente)')}
     ${campo('Nota', entrada('nota', d.nota, 'placeholder="Ej: lo tiene el propietario"'))}`,
     v => {
-      Object.assign(d, { nombre: v.nombre.trim(), vence: v.vence, noVence: !!v.noVence, falta: !!v.falta, nota: v.nota.trim() });
+      Object.assign(d, { nombre: v.nombre.trim(), vence: v.vence, noVence: !!v.noVence, falta: !!v.falta, nota: v.nota.trim(), avisa: v.avisa });
       if (nuevo) c.docs.push({ id: uid(), ...d });
+      if (v.todos) {
+        D.avisosPapel[d.nombre] = d.avisa;
+        D.carros.forEach(o => o.docs.forEach(x => { if (x.nombre === d.nombre) x.avisa = d.avisa; }));
+      }
       guardarYMostrar();
     }, {
     botones: nuevo ? [] : [{
@@ -347,14 +355,30 @@ function subPendientes(c) {
     return `<div class="fila pendiente${p.hecho ? ' hecho' : ''}">
       <button class="marcar" role="checkbox" aria-checked="${!!p.hecho}" data-acc="hecho" data-id="${c.id}" data-p="${p.id}" aria-label="Marcar como hecho">${icono('check')}</button>
       <div class="texto"><b>${esc(p.texto)}</b>${p.fecha ? `<span class="badge ${tarde ? 'mal' : 'info'}">${tarde ? 'Atrasado · ' : 'Para el '}${fmtFecha(p.fecha)}</span>` : ''}</div>
-      <button class="btn sec chico" data-acc="quitarPend" data-id="${c.id}" data-p="${p.id}">Quitar</button></div>`;
+      <button class="btn sec chico" data-acc="editarPend" data-id="${c.id}" data-p="${p.id}">Cambiar</button></div>`;
   };
   return `<form class="nuevo-pendiente" data-form="pendiente" data-id="${c.id}">
       ${campo('¿Qué hay que hacer o arreglar?', entrada('texto', '', 'required placeholder="Ej: Cambiar aceite"'))}
       ${campo('¿Para cuándo? (opcional)', '<input type="date" name="fecha">')}
+      ${campoAviso({}, 'Lo normal (una semana antes)')}
       <button class="btn">${icono('mas')} Añadir</button></form>
     <div class="filas">${abiertos.map(fila).join('') || '<p class="nada">No hay nada pendiente con este carro. 👍</p>'}</div>
     ${hechos.length ? `<details class="hechos"><summary>Ya hechos (${hechos.length})</summary><div class="filas">${hechos.map(fila).join('')}</div></details>` : ''}`;
+}
+
+function dlgPendiente(c, p) {
+  dialogo('Cambiar pendiente', `
+    ${campo('¿Qué hay que hacer o arreglar?', entrada('texto', p.texto, 'required'))}
+    ${campo('¿Para cuándo? (opcional)', `<input type="date" name="fecha" value="${p.fecha || ''}">`)}
+    ${campoAviso(p, 'Lo normal (una semana antes)')}`,
+    v => { Object.assign(p, { texto: v.texto.trim(), fecha: v.fecha, avisa: v.avisa }); guardarYMostrar(); }, {
+    botones: [{
+      texto: 'Quitar', clase: 'peligro-sec', accion: async () => {
+        if (!await confirmar('¿Quitar este pendiente?', 'Sí, quitar')) return false;
+        c.pendientes = c.pendientes.filter(x => x !== p); guardarYMostrar('Quitado');
+      }
+    }]
+  });
 }
 
 function subDatos(c) {
@@ -475,12 +499,13 @@ function dlgContrato(k) {
       ${campo('Persona de contacto', entrada('contacto', k.contacto))}
       ${campo('Teléfono', entrada('telefono', k.telefono, 'type="tel"'))}
     </div>
+    ${campoAviso(k, 'No avisar', 'Para renovarlo o cerrarlo a tiempo. Necesita la fecha "Hasta".')}
     ${campo('Valor del contrato (pesos)', entrada('valor', k.valor ? k.valor.toLocaleString('es-CO') : '', 'inputmode="numeric"'))}
     ${campo('Nota', `<textarea name="nota" rows="3">${esc(k.nota)}</textarea>`)}`,
     v => {
       if (v.desde && v.hasta && v.hasta < v.desde) return avisar('"Hasta" tiene que ser después de "Desde"'), false;
       Object.assign(k, { nombre: v.nombre.trim(), tipo: v.tipo, desde: v.desde, hasta: v.hasta, contacto: v.contacto.trim(),
-        telefono: v.telefono.trim(), valor: Number(v.valor.replace(/\D/g, '')) || 0, nota: v.nota.trim() });
+        telefono: v.telefono.trim(), valor: Number(v.valor.replace(/\D/g, '')) || 0, nota: v.nota.trim(), avisa: v.avisa });
       if (!nuevo) return guardarYMostrar();
       Object.assign(k, { id: uid(), terminado: false });
       D.contratos.push(k);
@@ -544,7 +569,7 @@ function vAvisos() {
 }
 
 async function notificarSiToca() {
-  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  if (!('Notification' in window) || Notification.permission !== 'granted' || !permitido('avisos')) return;
   if (localStorage.getItem('flota-notificado') === hoy()) return;
   const urgentes = avisos().filter(a => a.nivel !== 'info');
   if (!urgentes.length) return;
@@ -581,7 +606,7 @@ function vAjustes() {
     ${campo('Nombre de la empresa', `<input data-aj="empresa" value="${esc(D.empresa)}" placeholder="Horizontes">`)}
     <fieldset class="opciones"><legend>Tamaño de la letra</legend>${letras.map(([k, t]) =>
     `<label class="opcion libre"><input type="radio" name="letra" data-aj="letra" value="${k}"${D.letra === k ? ' checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>
-    ${campo('Avisar cuando falten', `<select data-aj="aviso">${[15, 30, 45, 60].map(n => `<option value="${n}"${D.aviso === n ? ' selected' : ''}>${n} días</option>`).join('')}</select>`, 'Para que un papel aparezca en Avisos antes de vencerse.')}
+    ${campo('Avisar cuando falten', `<select data-aj="aviso">${[7, 15, 30, 45, 60].map(n => `<option value="${n}"${D.aviso === n ? ' selected' : ''}>${n} días</option>`).join('')}</select>`, 'Es lo normal para todos los papeles. En cada papel se puede elegir otro.')}
   </section>
   <section class="tarjeta ajuste">
     ${campo('Tipos de vinculación', `<textarea data-aj="vinculaciones" rows="4">${esc(D.vinculaciones.join('\n'))}</textarea>`, 'Uno por renglón. Sirven para dividir los carros.')}
@@ -629,10 +654,7 @@ const ACC = {
   editarCarro: ({ id }) => dlgCarro(carro(id)),
   doc: ({ id, d }) => { const c = carro(id); dlgDoc(c, c.docs.find(x => x.id === d)); },
   hecho: ({ id, p }) => { const x = carro(id).pendientes.find(x => x.id === p); x.hecho = !x.hecho; guardarYMostrar(x.hecho ? '¡Hecho!' : 'Pendiente otra vez'); },
-  quitarPend: async ({ id, p }) => {
-    if (!await confirmar('¿Quitar este pendiente?', 'Sí, quitar')) return;
-    const c = carro(id); c.pendientes = c.pendientes.filter(x => x.id !== p); guardarYMostrar('Quitado');
-  },
+  editarPend: ({ id, p }) => { const c = carro(id); dlgPendiente(c, c.pendientes.find(x => x.id === p)); },
   recibo: ({ id }) => dlgRecibo(carro(id)),
   verRecibo: ({ id, r }) => { const c = carro(id); dlgVerRecibo(c, c.recibos.find(x => x.id === r)); },
   retirar: ({ id }) => dlgRetirar(carro(id)),
@@ -696,13 +718,14 @@ document.addEventListener('submit', e => {
   if (f.dataset.form !== 'pendiente') return;
   e.preventDefault();
   const v = Object.fromEntries(new FormData(f));
-  carro(f.dataset.id).pendientes.push({ id: uid(), texto: v.texto.trim(), fecha: v.fecha, hecho: false });
+  carro(f.dataset.id).pendientes.push({ id: uid(), texto: v.texto.trim(), fecha: v.fecha, avisa: v.avisa, hecho: false });
   guardarYMostrar('Pendiente añadido');
 });
 
 // ---------- Arranque ----------
 cargar();
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
-document.addEventListener('DOMContentLoaded', render);
+// Los avisos esperan a que carguen mecánica y cuentas, para contar también mantenimientos y bombas
+document.addEventListener('DOMContentLoaded', () => { render(); notificarSiToca(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) notificarSiToca(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
-notificarSiToca();

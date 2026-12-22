@@ -443,6 +443,13 @@ function avisosExtra() {
       texto: s.saldo <= 0 ? `Sin saldo (${pesos(s.saldo)})` : `Quedan ${pesos(s.saldo)}: alcanza para unos ${plural(Math.floor(s.dias), 'día')}`, ir: '#/cuentas/bombas',
     });
   }
+  for (const k of D.contratos) if (!k.terminado && k.hasta && diasAviso(k, null) !== null) {
+    const n = diasHasta(k.hasta);
+    if (n <= +k.avisa) l.push({
+      nivel: n < 0 ? 'mal' : 'pronto', etq: 'Contrato', titulo: `Renovar o cerrar ${k.nombre}`,
+      texto: n < 0 ? `Terminó el ${fmtFecha(k.hasta)}` : n ? `Termina en ${plural(n, 'día')} (${fmtFecha(k.hasta)})` : 'Termina hoy', ir: `#/contrato/${k.id}`,
+    });
+  }
   for (const v of D.viajes) if (v.estado !== 'liquidado' && v.regreso && v.regreso < hoy())
     l.push({ nivel: 'pronto', c: carro(v.carro), etq: 'Viaje', titulo: `Liquidar el viaje a ${v.destino}`, texto: `Regresó el ${fmtFecha(v.regreso)}`, ir: `#/viaje/${v.id}` });
   return l;

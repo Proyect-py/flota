@@ -18,6 +18,7 @@ const nuevoEstado = () => ({
   carros: [], agenda: {}, contratos: [], recorridos: [],
   conceptos: ['Combustible', 'Peajes', 'Parqueadero', 'Aseo y lavado', 'Monitora', 'Conductor', 'Viáticos', 'Mantenimiento', 'Repuestos', 'Llantas', 'Papeles y seguros', 'Varios'],
   bombas: [], viajes: [], personas: [], pin: '',
+  avisosPapel: {}, // desde cuándo avisar cada papel en los carros nuevos: { SOAT: 7 }
 });
 
 let D = nuevoEstado();
@@ -49,9 +50,13 @@ const retirados = () => D.carros.filter(c => c.retirado).sort((a, b) => b.retira
 function nuevoCarro(datos) {
   return {
     id: uid(), creado: hoy(), retirado: null, pendientes: [], recibos: [], ...datos,
-    docs: D.plantilla.map(nombre => ({ id: uid(), nombre, vence: '', noVence: /licencia/i.test(nombre), falta: false, nota: '' })),
+    docs: D.plantilla.map(nombre => ({ id: uid(), nombre, vence: '', noVence: /licencia/i.test(nombre), falta: false, nota: '', avisa: D.avisosPapel[nombre] ?? '' })),
   };
 }
+
+// Desde cuántos días antes avisa cada cosa que se renueva; vacío = lo normal para esa clase de cosa
+const AVISAR = [[0, 'El mismo día'], [3, '3 días antes'], [7, 'Una semana antes'], [15, '15 días antes'], [30, '30 días antes'], [45, '45 días antes'], [60, '2 meses antes'], [90, '3 meses antes']];
+const diasAviso = (x, normal) => x.avisa === '' || x.avisa == null ? normal : +x.avisa;
 
 // Estado de un papel: k = ok | pronto | mal, t = texto para mostrar
 function estadoDoc(d) {
@@ -61,7 +66,7 @@ function estadoDoc(d) {
   const n = diasHasta(d.vence), s = Math.abs(n) === 1 ? '' : 's';
   if (n < 0) return { k: 'mal', t: `Vencido hace ${-n} día${s}` };
   if (n === 0) return { k: 'mal', t: 'Vence hoy' };
-  if (n <= D.aviso) return { k: 'pronto', t: `Vence en ${n} día${s} (${fmtFecha(d.vence)})` };
+  if (n <= diasAviso(d, D.aviso)) return { k: 'pronto', t: `Vence en ${n} día${s} (${fmtFecha(d.vence)})` };
   return { k: 'ok', t: `Al día · vence el ${fmtFecha(d.vence)}` };
 }
 
@@ -75,7 +80,7 @@ function avisos() {
     }
     for (const p of c.pendientes.filter(p => !p.hecho)) {
       const n = p.fecha ? diasHasta(p.fecha) : null;
-      const nivel = n !== null && n < 0 ? 'mal' : n !== null && n <= 7 ? 'pronto' : 'info';
+      const nivel = n !== null && n < 0 ? 'mal' : n !== null && n <= diasAviso(p, 7) ? 'pronto' : 'info';
       const texto = n === null ? 'Pendiente' : n < 0 ? `Atrasado desde el ${fmtFecha(p.fecha)}` : `Para el ${fmtFecha(p.fecha)}`;
       lista.push({ nivel, c, titulo: p.texto, texto, ir: `#/carro/${c.id}/pendientes` });
     }

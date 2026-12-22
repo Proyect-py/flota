@@ -78,13 +78,21 @@ haya un servidor o una nube compartida.
 10. **Recibos de ejemplo con foto.** Al cargar los carros de ejemplo se dibujan recibos inventados
    para los últimos 40 días, y algunos quedan sin foto a propósito.
 
+11. **Desde cuándo avisar.** Cada papel (SOAT, tecnomecánica, pólizas…), mantenimiento, pendiente y
+   contrato tiene la opción "¿Desde cuándo avisar?": el mismo día, 3, 7, 15, 30, 45, 60 o 90 días
+   antes. En los papeles se puede aplicar a todos los carros de una vez. Queda guardado como `avisa`
+   en cada cosa (vacío = lo normal), listo para usarlo cuando haya nube.
+   **Límite:** la notificación del celular solo sale al abrir la app, una vez al día y si se dio
+   permiso en Avisos. Con la app cerrada hace falta la nube.
+
 Encontrados y corregidos de paso:
 - "12.345" galones, como sale en muchas bombas, se leía como doce mil galones.
 - Un gasto con fecha anterior al viaje abierto se proponía como gasto de ese viaje.
 - Editar el viaje de un carro retirado lo cambiaba de carro sin avisar.
+- La notificación al abrir la app no contaba los mantenimientos ni las bombas con saldo bajo.
 - Al borrar un recibo desde una casilla del cuadro, la lista de abajo quedaba vieja.
 
-**Cómo se probó:** 15 pruebas automáticas con los datos de ejemplo sobre el código real. Suman por
+**Cómo se probó:** 17 pruebas automáticas con los datos de ejemplo sobre el código real. Suman por
 aparte cada recibo y lo comparan con lo que muestra la pantalla: por carro y mes, el cuadro, el
 saldo de cada bomba y cada liquidación. Los datos guardados con la versión anterior abren y dan los
 mismos totales.

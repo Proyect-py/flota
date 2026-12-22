@@ -64,13 +64,13 @@ function estadoMant(c, m) {
   if (m.cadaKm && tieneKm(m)) {
     const falta = +m.ultimoKm + +m.cadaKm - km, dias = kpd > 0 ? Math.round(falta / kpd) : null;
     ops.push({
-      k: falta <= 0 ? 'mal' : falta <= Math.max(500, m.cadaKm * .1) ? 'pronto' : 'ok', orden: dias ?? falta / 100,
+      k: falta <= 0 ? 'mal' : (dias !== null && diasAviso(m, null) !== null ? dias <= +m.avisa : falta <= Math.max(500, m.cadaKm * .1)) ? 'pronto' : 'ok', orden: dias ?? falta / 100,
       t: falta <= 0 ? `Toca ya: se pasó ${miles(-falta)} km` : `Faltan ${miles(falta)} km${dias !== null ? ` (unos ${plural(dias, 'día')})` : ''}`,
     });
   }
   if (m.cadaMeses && m.ultimaFecha) {
     const prox = sumarMeses(m.ultimaFecha, +m.cadaMeses), dias = diasHasta(prox);
-    ops.push({ k: dias <= 0 ? 'mal' : dias <= 15 ? 'pronto' : 'ok', orden: dias, t: dias <= 0 ? `Toca ya: era para el ${fmtFecha(prox)}` : `Antes del ${fmtFecha(prox)}` });
+    ops.push({ k: dias <= 0 ? 'mal' : dias <= diasAviso(m, 15) ? 'pronto' : 'ok', orden: dias, t: dias <= 0 ? `Toca ya: era para el ${fmtFecha(prox)}` : `Antes del ${fmtFecha(prox)}` });
   }
   if (!ops.length) return { k: 'sin', t: 'Falta anotar cuándo se hizo la última vez' };
   const peso = { mal: 0, pronto: 1, ok: 2 };
@@ -208,9 +208,10 @@ function dlgMant(c, m) {
       ${campo('Cada cuántos meses', entrada('cadaMeses', m.cadaMeses || '', 'type="number" min="0" inputmode="numeric"'))}
       ${campo('Última vez: kilometraje', entrada('ultimoKm', tieneKm(m) ? miles(m.ultimoKm) : '', 'inputmode="numeric"'))}
       ${campo('Última vez: fecha', `<input type="date" name="ultimaFecha" value="${m.ultimaFecha || ''}">`)}</div>
+    ${campoAviso(m, 'Lo normal (15 días antes o cuando falten pocos km)', 'Por kilómetros se calcula con lo que recorre el carro al día.')}
     <p class="ayuda">Deje vacío lo que no aplique. Por ejemplo, el líquido de frenos va solo por meses.</p>`,
     v => {
-      Object.assign(m, { nombre: v.nombre.trim(), cadaKm: entero(v.cadaKm), cadaMeses: entero(v.cadaMeses), ultimoKm: v.ultimoKm.trim() ? entero(v.ultimoKm) : '', ultimaFecha: v.ultimaFecha });
+      Object.assign(m, { nombre: v.nombre.trim(), cadaKm: entero(v.cadaKm), cadaMeses: entero(v.cadaMeses), ultimoKm: v.ultimoKm.trim() ? entero(v.ultimoKm) : '', ultimaFecha: v.ultimaFecha, avisa: v.avisa });
       if (nuevo) c.mant.push({ id: uid(), ...m });
       guardarYMostrar();
     }, {
