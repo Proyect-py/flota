@@ -117,9 +117,9 @@ function dlgVerRecibo(c, r) {
 const mini = r => `<span class="mini">${r.foto ? `<img data-foto="${r.foto}" alt="Foto del recibo">` : `<span class="falta-foto">Sin foto</span>`}</span>`;
 const juntar = xs => xs.filter(Boolean).join(' · ');
 
-// Dentro de un grupo de concepto sobra repetir el concepto: ahí el título es la fecha
-function filaGasto(c, r, conFecha) {
-  const v = D.viajes.find(x => x.id === r.viaje);
+// Dentro de un grupo de concepto sobra repetir el concepto (el título es la fecha), y dentro de un viaje, el viaje
+function filaGasto(c, r, conFecha, enViaje) {
+  const v = !enViaje && D.viajes.find(x => x.id === r.viaje);
   return `<button type="button" class="gasto" data-acc="verRecibo" data-id="${c.id}" data-r="${r.id}">${mini(r)}
     <span class="que"><b>${conFecha ? fmtFecha(r.fecha) : esc(r.concepto)}</b>
       <small>${juntar([!conFecha && fmtFecha(r.fecha), conFecha && columna(r.concepto) !== r.concepto && esc(r.concepto), esc(nombrePago(r)), v && 'Viaje a ' + esc(v.destino)])}</small>
@@ -127,7 +127,7 @@ function filaGasto(c, r, conFecha) {
     <b class="valor">${pesos(r.monto)}</b></button>`;
 }
 // Sin carro (viajes), cada recibo busca el suyo
-const listaGastos = (c, rs, conFecha = false) => `<div class="gastos">${rs.map(r => filaGasto(c || D.carros.find(x => x.recibos.includes(r)), r, conFecha)).join('')}</div>`;
+const listaGastos = (c, rs, conFecha = false) => `<div class="gastos">${rs.map(r => filaGasto(c || D.carros.find(x => x.recibos.includes(r)), r, conFecha, !c)).join('')}</div>`;
 
 // Pestaña "Gastos" del carro: un mes (o todos), con los recibos en carpetas que suman el total
 const gastosVistos = c => c.recibos.filter(r => ui.gModo === 'todo' || r.fecha.startsWith(ui.gMes)).sort(masNuevo);
