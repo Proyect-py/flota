@@ -2,7 +2,7 @@
 // Cuentas: recibos (gastos) de cada carro, cuadro de gastos por carro y concepto,
 // cuentas prepagadas en bombas y liquidación de viajes (anticipo del conductor contra sus recibos).
 
-Object.assign(ui, { cMes: hoy().slice(0, 7), cModo: 'mes', cCarro: '', cuadro: null, gMes: hoy().slice(0, 7), gModo: 'mes' });
+Object.assign(ui, { cMes: hoy().slice(0, 7), cModo: 'mes', cCarro: '', cuadro: null, gMes: hoy().slice(0, 7), gModo: 'mes', gForma: 'concepto', abiertos: new Set() });
 
 const sum = xs => xs.reduce((s, x) => s + (x || 0), 0);
 const suma = rs => sum(rs.map(r => r.monto));
@@ -12,9 +12,6 @@ const nombrePago = r => r.pago?.startsWith('bomba:') ? (D.bombas.find(b => 'bomb
   : r.pago === 'conductor' ? 'Conductor (viaje)' : 'Empresa';
 // Quién puso la plata: 'empresa', 'conductor' o 'bomba:…'. Cada recibo cae en uno solo.
 const clavePago = r => r.pago === 'conductor' || r.pago?.startsWith('bomba:') ? r.pago : 'empresa';
-const porConcepto = rs => D.conceptos.map(k => [k, suma(rs.filter(r => columna(r.concepto) === k))]).filter(([, v]) => v);
-const porPago = rs => ['empresa', 'conductor', ...new Set(rs.map(clavePago).filter(k => k.startsWith('bomba:')))]
-  .map(k => [nombrePago({ pago: k }), suma(rs.filter(r => clavePago(r) === k))]).filter(([, v]) => v);
 const nombreMes = m => mayus(aFecha(m + '-01').toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }));
 const liquidado = r => D.viajes.find(v => v.id === r.viaje)?.estado === 'liquidado';
 const viajesAbiertos = c => D.viajes.filter(v => v.carro === c.id && v.estado !== 'liquidado');
@@ -97,13 +94,14 @@ function dlgVerRecibo(c, r) {
   const v = D.viajes.find(x => x.id === r.viaje), cerrado = liquidado(r);
   const linea = (t, x) => x ? `<div><dt>${t}</dt><dd>${x}</dd></div>` : '';
   dialogo(`${pesos(r.monto)} · ${esc(r.concepto)}`, `
-    ${r.foto ? `<img class="foto-grande" data-foto="${r.foto}" alt="Foto del recibo">` : ''}
+    ${r.foto ? `<div class="visor"><img class="foto-grande" data-foto="${r.foto}" data-acc="zoom" alt="Foto del recibo. Toque para acercar"></div><p class="ayuda centro">Toque la foto para acercarla.</p>`
+      : '<p class="cartel sin-recibo">Este gasto no tiene foto del recibo.</p>'}
     <dl class="datos">${linea('Carro', esc(c.placa))}${linea('Fecha', fmtFecha(r.fecha))}${linea('Pagó', esc(nombrePago(r)))}
       ${linea('Galones', r.galones ? decimal(r.galones) + (r.lleno ? ' (tanque lleno)' : '') : '')}${linea('Kilometraje', r.km ? miles(r.km) + ' km' : '')}
-      ${linea('Viaje', v ? esc('A ' + v.destino) : '')}${linea('Nota', esc(r.nota))}</dl>
+      ${linea('Viaje', v ? esc('A ' + v.destino) : '')}${linea('Nota', esc(r.nota))}${linea('Llegó por', r.origen === 'whatsapp' ? 'WhatsApp' : '')}</dl>
     ${cerrado ? '<p class="ayuda">El viaje ya está liquidado. Para cambiar este gasto, primero hay que volver a abrir el viaje.</p>' : ''}`, null, {
     botones: cerrado ? [] : [
-      { texto: 'Editar', accion: () => dlgRecibo(c, r) },
+      { texto: r.foto ? 'Editar' : 'Editar o añadir foto', accion: () => dlgRecibo(c, r) },
       ...!puede('borrarRecibo') ? [] : [{
         texto: 'Borrar', clase: 'peligro-sec', accion: async () => {
           if (!await confirmar('¿Borrar este gasto y su foto?')) return false;
@@ -115,36 +113,59 @@ function dlgVerRecibo(c, r) {
   cargarFotos();
 }
 
-// Sin carro (viajes), cada recibo busca el suyo
-const tablaGastos = (c, rs) => `<div class="tabla-simple"><table>
-  <thead><tr><th>Fecha</th><th>Concepto</th><th>Pagó</th><th class="der">Valor</th><th><span class="oculto">Foto</span></th></tr></thead>
-  <tbody>${rs.map(r => `<tr data-acc="verRecibo" data-id="${(c || D.carros.find(x => x.recibos.includes(r))).id}" data-r="${r.id}"><td>${fmtFecha(r.fecha)}</td>
-    <td>${esc(r.concepto)}${r.galones ? ` · ${decimal(r.galones)} gal` : ''}</td><td>${esc(nombrePago(r))}</td>
-    <td class="der">${pesos(r.monto)}</td><td>${r.foto ? icono('camara') : ''}</td></tr>`).join('')}</tbody></table></div>`;
+// ---------- Lista de gastos: cada uno con la foto de su recibo; al tocarlo se abre en grande ----------
+const mini = r => `<span class="mini">${r.foto ? `<img data-foto="${r.foto}" alt="Foto del recibo">` : `<span class="falta-foto">Sin foto</span>`}</span>`;
+const juntar = xs => xs.filter(Boolean).join(' · ');
 
-// Pestaña "Gastos" del carro: un mes (o todos), en qué se gastó y quién pagó. Las dos sumas dan lo mismo.
+// Dentro de un grupo de concepto sobra repetir el concepto: ahí el título es la fecha
+function filaGasto(c, r, conFecha) {
+  const v = D.viajes.find(x => x.id === r.viaje);
+  return `<button type="button" class="gasto" data-acc="verRecibo" data-id="${c.id}" data-r="${r.id}">${mini(r)}
+    <span class="que"><b>${conFecha ? fmtFecha(r.fecha) : esc(r.concepto)}</b>
+      <small>${juntar([!conFecha && fmtFecha(r.fecha), conFecha && columna(r.concepto) !== r.concepto && esc(r.concepto), esc(nombrePago(r)), v && 'Viaje a ' + esc(v.destino)])}</small>
+      ${r.galones || r.km || r.nota ? `<small>${juntar([r.galones && decimal(r.galones) + ' gal' + (r.lleno ? ' (lleno)' : ''), r.km && miles(r.km) + ' km', esc(r.nota)])}</small>` : ''}</span>
+    <b class="valor">${pesos(r.monto)}</b></button>`;
+}
+// Sin carro (viajes), cada recibo busca el suyo
+const listaGastos = (c, rs, conFecha = false) => `<div class="gastos">${rs.map(r => filaGasto(c || D.carros.find(x => x.recibos.includes(r)), r, conFecha)).join('')}</div>`;
+
+// Pestaña "Gastos" del carro: un mes (o todos), con los recibos en carpetas que suman el total
 const gastosVistos = c => c.recibos.filter(r => ui.gModo === 'todo' || r.fecha.startsWith(ui.gMes)).sort(masNuevo);
-const resumenGastos = (titulo, filas) => `<section class="tarjeta resumen-gastos"><h2>${titulo}</h2><table class="cuentas-viaje">
-  ${filas.map(([t, x]) => `<tr><td>${esc(t)}</td><td class="der">${pesos(x)}</td></tr>`).join('')}
-  <tr class="resultado"><td>Total</td><td class="der">${pesos(sum(filas.map(([, x]) => x)))}</td></tr></table></section>`;
+const FORMAS = [['concepto', 'En qué se gastó'], ['pago', 'Quién pagó'], ['fecha', 'Por fecha']];
+
+// [nombre, recibos] de cada carpeta; cada recibo cae en una sola
+function carpetas(rs) {
+  const g = new Map();
+  rs.forEach(r => {
+    const k = { concepto: columna(r.concepto), pago: clavePago(r), fecha: r.fecha.slice(0, 7) }[ui.gForma];
+    g.set(k, [...(g.get(k) || []), r]);
+  });
+  const l = [...g].map(([k, xs]) => ({ k, xs, nombre: { concepto: k, pago: nombrePago({ pago: k }), fecha: ui.gForma === 'fecha' && nombreMes(k) }[ui.gForma] }));
+  return ui.gForma === 'fecha' ? l : l.sort((a, b) => suma(b.xs) - suma(a.xs));
+}
+function carpeta(c, { k, xs, nombre }, sola) {
+  const clave = `${ui.gForma}:${k}`;
+  return `<details class="carpeta" data-grupo="${esc(clave)}"${sola || ui.abiertos.has(clave) ? ' open' : ''}>
+    <summary>${icono('atras')}<span class="que"><b>${esc(nombre)}</b><small>${plural(xs.length, 'gasto')}</small></span><b class="valor">${pesos(suma(xs))}</b></summary>
+    ${listaGastos(c, xs, ui.gForma === 'concepto')}</details>`;
+}
 
 function subRecibos(c) {
-  const todo = ui.gModo === 'todo', rs = gastosVistos(c), porMes = {};
-  rs.forEach(r => (porMes[r.fecha.slice(0, 7)] ??= []).push(r));
-  const ultimo = c.recibos.map(r => r.fecha.slice(0, 7)).filter(m => m < ui.gMes).sort().at(-1);
+  const todo = ui.gModo === 'todo', rs = gastosVistos(c), nombre = nombreMes(ui.gMes).toLowerCase(), sinFoto = rs.filter(r => !r.foto).length;
+  const ultimo = c.recibos.map(r => r.fecha.slice(0, 7)).filter(m => m < ui.gMes).sort().at(-1), gs = carpetas(rs);
+  const chips = (acc, valor, xs) => xs.map(([k, t]) => `<button class="chip" data-acc="${acc}" data-v="${k}" aria-pressed="${valor === k}">${t}</button>`).join('');
   return `<div class="barra">
       ${todo ? '<h2>Todos los meses</h2>' : `<div class="mes"><button class="btn sec" data-acc="gMes" data-n="-1" aria-label="Mes anterior">${icono('atras')}</button><h2>${nombreMes(ui.gMes)}</h2>
         <button class="btn sec voltear" data-acc="gMes" data-n="1" aria-label="Mes siguiente">${icono('atras')}</button></div>`}
-      <div class="chips">${[['mes', 'Un mes'], ['todo', 'Todos los meses']].map(([k, t]) => `<button class="chip" data-acc="gModo" data-v="${k}" aria-pressed="${ui.gModo === k}">${t}</button>`).join('')}</div></div>
-    <div class="totales">
-      ${todo ? '' : `<div><span>Gastos de ${nombreMes(ui.gMes).toLowerCase()}</span><b>${pesos(suma(rs))}</b></div>`}
-      <div><span>Total de todos los gastos</span><b>${pesos(suma(c.recibos))}</b></div></div>
-    ${rs.length ? `<div class="tarjetas">${resumenGastos('¿En qué se gastó?', porConcepto(rs))}${resumenGastos('¿Quién pagó?', porPago(rs))}</div>` : ''}
-    <div class="botonera"><button class="btn grande" data-acc="recibo" data-id="${c.id}">${icono('camara')} Añadir gasto o recibo</button>
-      ${rs.length ? `<button class="btn sec" data-acc="csvCarro" data-id="${c.id}">Descargar para Excel</button>` : ''}</div>
-    ${Object.entries(porMes).map(([m, xs]) => `<h2 class="grupo">${nombreMes(m)} <small>${pesos(suma(xs))}</small></h2>${tablaGastos(c, xs)}`).join('')
-    || (c.recibos.length ? `<p class="nada">No hay gastos de ${nombreMes(ui.gMes).toLowerCase()}.</p>${ultimo ? `<button class="btn sec" data-acc="gVer" data-m="${ultimo}">Ver ${nombreMes(ultimo).toLowerCase()}</button>` : ''}`
-      : '<p class="nada">Todavía no hay gastos. Toque "Añadir gasto" y tómele una foto al recibo.</p>')}`;
+      <div class="chips">${chips('gModo', ui.gModo, [['mes', 'Un mes'], ['todo', 'Todos los meses']])}</div></div>
+    <div class="totales"><div><span>${todo ? 'Total de todos los gastos' : `Gastos de ${nombre}`}</span><b>${pesos(suma(rs))}</b>
+      <small>${plural(rs.length, 'gasto')}${sinFoto ? ` · ${sinFoto} sin foto del recibo` : ''}${todo ? '' : ` · Todos los meses suman ${pesos(suma(c.recibos))}`}</small></div></div>
+    <div class="botonera tope"><button class="btn grande" data-acc="recibo" data-id="${c.id}">${icono('camara')} Añadir gasto o recibo</button></div>
+    ${rs.length ? `<h2 class="grupo">Recibos</h2><div class="chips formas" role="group" aria-label="Organizar por">${chips('gForma', ui.gForma, FORMAS)}</div>
+      ${ui.gForma === 'fecha' && !todo ? listaGastos(c, rs) : gs.map(g => carpeta(c, g, gs.length === 1)).join('')}
+      <div class="botonera"><button class="btn sec" data-acc="csvCarro" data-id="${c.id}">Descargar para Excel</button></div>`
+    : c.recibos.length ? `<p class="nada">No hay gastos de ${nombre}.</p>${ultimo ? `<button class="btn sec" data-acc="gVer" data-m="${ultimo}">Ver ${nombreMes(ultimo).toLowerCase()}</button>` : ''}`
+      : '<p class="nada">Todavía no hay gastos. Toque "Añadir gasto" y tómele una foto al recibo.</p>'}`;
 }
 
 // ---------- Pantalla Cuentas ----------
@@ -202,7 +223,7 @@ function subCuadro() {
 function dlgCelda(d, k) {
   const rs = d.c.recibos.filter(r => r.fecha >= d.desde && r.fecha <= d.hasta && columna(r.concepto) === k).sort(masNuevo);
   const fecha = hoy() >= d.desde && hoy() <= d.hasta ? hoy() : d.desde;
-  dialogo(`${placa(d.c.placa)} ${esc(k)}`, rs.length ? `${tablaGastos(d.c, rs)}<p class="grande">Total: <b>${pesos(suma(rs))}</b></p>` : '<p class="nada">No hay gastos en esta casilla.</p>', null,
+  dialogo(`${placa(d.c.placa)} ${esc(k)}`, rs.length ? `${listaGastos(d.c, rs, true)}<p class="grande">Total: <b>${pesos(suma(rs))}</b></p>` : '<p class="nada">No hay gastos en esta casilla.</p>', null,
     { botones: [{ texto: `${icono('mas')} Añadir gasto`, clase: '', accion: () => dlgRecibo(d.c, null, { concepto: k, fecha }) }] });
 }
 
@@ -230,15 +251,15 @@ function subBombas() {
 
 function movimientosBomba(b, s) {
   // Del más viejo al más nuevo para llevar el saldo; en un mismo día, primero los abonos
-  const movs = [...b.abonos.map(a => ({ id: a.id, fecha: a.fecha, txt: a.nota || 'Abono', valor: a.valor, abre: `data-acc="abonar" data-id="${b.id}" data-a="${a.id}"` })),
-  ...s.cargos.map(r => ({ id: r.id, fecha: r.fecha, txt: `${r.c.placa} · ${r.galones ? decimal(r.galones) + ' galones' : r.concepto}`, valor: -r.monto, abre: `data-acc="verRecibo" data-id="${r.c.id}" data-r="${r.id}"` }))]
+  const movs = [...b.abonos.map(a => ({ id: a.id, fecha: a.fecha, txt: a.nota || 'Abono', valor: a.valor, mini: `<span class="mini abono">${icono('mas')}</span>`, abre: `data-acc="abonar" data-id="${b.id}" data-a="${a.id}"` })),
+  ...s.cargos.map(r => ({ id: r.id, fecha: r.fecha, txt: `${r.c.placa} · ${r.galones ? decimal(r.galones) + ' galones' : r.concepto}`, valor: -r.monto, mini: mini(r), abre: `data-acc="verRecibo" data-id="${r.c.id}" data-r="${r.id}"` }))]
     .sort((x, y) => x.fecha.localeCompare(y.fecha) || (y.valor > 0) - (x.valor > 0) || x.id.localeCompare(y.id));
   let saldo = 0;
   movs.forEach(m => m.saldo = saldo += m.valor);
   return `<p class="ayuda">Toque un abono para corregirlo o borrarlo, o un tanqueo para ver su recibo.</p>
-    <div class="tabla-simple"><table><thead><tr><th>Fecha</th><th>Movimiento</th><th class="der">Valor</th><th class="der">Saldo</th></tr></thead>
-    <tbody>${movs.reverse().map(m => `<tr ${m.abre}><td>${fmtFecha(m.fecha)}</td><td>${esc(m.txt)}</td>
-      <td class="der ${m.valor < 0 ? 'neg' : 'pos'}">${m.valor < 0 ? '−' : '+'} ${pesos(Math.abs(m.valor))}</td><td class="der">${pesos(m.saldo)}</td></tr>`).join('')}</tbody></table></div>`;
+    <div class="gastos">${movs.reverse().map(m => `<button type="button" class="gasto" ${m.abre}>${m.mini}
+      <span class="que"><b>${esc(m.txt)}</b><small>${fmtFecha(m.fecha)}</small></span>
+      <span class="valor"><b class="${m.valor < 0 ? 'neg' : 'pos'}">${m.valor < 0 ? '−' : '+'} ${pesos(Math.abs(m.valor))}</b><small>Saldo ${pesos(m.saldo)}</small></span></button>`).join('')}</div>`;
 }
 
 function dlgBomba(b) {
@@ -338,7 +359,7 @@ function vViaje(id) {
       ${k.km ? fila('Kilómetros recorridos', miles(k.km) + ' km') + fila('Costo por km', pesos(k.costo / k.km)) : ''}</table>` : ''}
   </section>
   <h2 class="grupo">Gastos del viaje <small>${k.gs.length}</small></h2>
-  ${k.gs.length ? tablaGastos(null, k.gs) : '<p class="nada">Todavía no hay recibos de este viaje.</p>'}
+  ${k.gs.length ? listaGastos(null, k.gs) : '<p class="nada">Todavía no hay recibos de este viaje.</p>'}
   <div class="botonera no-imprimir">
     ${k.c && abierto ? `<button class="btn" data-acc="gastoViaje" data-id="${v.id}">${icono('camara')} Añadir gasto del viaje</button>` : ''}
     ${gerencia && abierto ? `<button class="btn sec" data-acc="liquidar" data-id="${v.id}">${icono('check')} Liquidar y cerrar</button>` : ''}
@@ -445,6 +466,8 @@ Object.assign(ACC, {
   },
   gMes: ({ n }) => { const [y, m] = ui.gMes.split('-').map(Number); ui.gMes = iso(new Date(y, m - 1 + +n, 1)).slice(0, 7); render(); },
   gModo: ({ v }) => { ui.gModo = v; render(); },
+  gForma: ({ v }) => { ui.gForma = v; render(); },
+  zoom: (_, img) => img.closest('.visor').classList.toggle('cerca'),
   gVer: ({ m }) => { ui.gMes = m; render(); },
   csvCarro: ({ id }) => {
     const c = carro(id), rs = gastosVistos(c).reverse(), coma = n => n ? String(n).replace('.', ',') : '';
@@ -549,4 +572,25 @@ function cargarEjemploCuentas() {
 }
 
 const ejemploSinCuentas = ACC.ejemplo;
-ACC.ejemplo = (...a) => { const listo = ejemploSinCuentas(...a); cargarEjemploCuentas(); guardar(); render(); return listo; };
+ACC.ejemplo = async (...a) => { ejemploSinCuentas(...a); cargarEjemploCuentas(); guardar(); render(); await fotosEjemplo(); guardar(); render(); };
+
+// Fotos inventadas para los recibos de ejemplo de los últimos 40 días; algunos se dejan sin foto
+async function fotosEjemplo() {
+  for (const c of activos()) for (const [i, r] of c.recibos.filter(r => r.fecha >= sumarDias(hoy(), -40)).entries()) {
+    if (i % 6 === 5) continue;
+    const lienzo = Object.assign(document.createElement('canvas'), { width: 480, height: 640 }), x = lienzo.getContext('2d');
+    const renglon = (t, y, letra = '24px monospace') => { x.font = letra; x.fillText(t, 240, y, 400); };
+    x.fillStyle = '#8d99a6'; x.fillRect(0, 0, 480, 640);
+    x.translate(240, 320); x.rotate((i % 5 - 2) * .012); x.translate(-240, -320);
+    x.fillStyle = '#fffef8'; x.fillRect(35, 25, 410, 590);
+    x.fillStyle = '#222'; x.textAlign = 'center';
+    renglon('RECIBO DE EJEMPLO', 85, 'bold 30px monospace'); renglon('(inventado)', 115);
+    renglon(r.pago.startsWith('bomba:') ? nombrePago(r) : r.concepto, 175, 'bold 26px monospace');
+    renglon(fmtFecha(r.fecha), 220); renglon('Placa ' + c.placa, 255); renglon('- - - - - - - - - - - - -', 300);
+    if (r.galones) { renglon(`${decimal(r.galones)} galones`, 345); renglon(`${miles(r.km)} km`, 380); } else renglon(r.nota || r.concepto, 345);
+    renglon('- - - - - - - - - - - - -', 425); renglon('TOTAL', 475); renglon(pesos(r.monto), 525, 'bold 44px monospace');
+    const clave = uid();
+    await Fotos.poner(clave, await new Promise(ok => lienzo.toBlob(ok, 'image/jpeg', .7)));
+    r.foto = clave;
+  }
+}

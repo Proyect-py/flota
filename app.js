@@ -96,11 +96,18 @@ function render() {
   despues.splice(0).forEach(f => f());
 }
 
+// Las fotos se cargan al irse viendo: un carro puede tener cientos de recibos
+async function ponerFoto(img) {
+  const b = await Fotos.leer(img.dataset.foto);
+  if (!b) return img.replaceWith(Object.assign(document.createElement('span'), { className: 'falta-foto', textContent: img.closest('.mini') ? 'Sin foto' : 'La foto de este recibo no está en este aparato.' }));
+  img.onload = () => URL.revokeObjectURL(img.src);
+  img.src = URL.createObjectURL(b);
+}
+const alVerse = 'IntersectionObserver' in window && new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) { alVerse.unobserve(e.target); ponerFoto(e.target); }
+}), { rootMargin: '300px' });
 function cargarFotos() {
-  document.querySelectorAll('img[data-foto]').forEach(async img => {
-    const b = await Fotos.leer(img.dataset.foto);
-    if (b) img.src = URL.createObjectURL(b);
-  });
+  document.querySelectorAll('img[data-foto]:not([src])').forEach(img => alVerse ? alVerse.observe(img) : ponerFoto(img));
 }
 
 // ---------- Calendario ----------
@@ -654,6 +661,12 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-acc]');
   if (b && ACC[b.dataset.acc]) { e.preventDefault(); ACC[b.dataset.acc](b.dataset, b); }
 });
+
+// Los grupos de recibos que se abren siguen abiertos al guardar o cambiar de mes
+document.addEventListener('toggle', e => {
+  const g = e.target.dataset?.grupo;
+  if (g) ui.abiertos[e.target.open ? 'add' : 'delete'](g);
+}, true);
 
 document.addEventListener('input', e => {
   const k = e.target.dataset.ui;

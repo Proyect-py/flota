@@ -63,12 +63,20 @@ haya un servidor o una nube compartida.
    dañados antes vuelven a cuadrar solos.
 4. **Viaje liquidado.** Queda cerrado: no se le añaden gastos, ni se editan sus datos o recibos,
    hasta tocar "Volver a abrir". El regreso no puede ser anterior a la salida.
-5. **Pestaña "Gastos" de cada carro.** Un mes (con flechas) o todos los meses, "¿En qué se
-   gastó?" y "¿Quién pagó?" con el mismo total, y "Descargar para Excel".
+5. **Pestaña "Gastos" de cada carro.** Un mes (con flechas) o todos los meses, "En qué se
+   gastó" o "Quién pagó" con el mismo total, y "Descargar para Excel".
 6. **Cuadro.** Tocar la placa abre las cuentas de ese carro; en "Todo el año" baja a sus meses y
    de cada mes a sus recibos. Los retirados con recibos salen en "Un carro mes a mes".
 7. **Orden.** Todas las listas muestran lo más nuevo primero, y los del mismo día por hora de anotado.
 8. **Perfil de conductor.** Solo abre los viajes de su carro y no puede borrar recibos.
+
+9. **Recibos organizados.** En "Gastos" de cada carro van en carpetas que suman el total del mes:
+   por en qué se gastó, por quién pagó o por fecha. Cada gasto muestra la miniatura de su recibo y al
+   tocarlo se abre la foto en grande, desde el carro, el cuadro, los viajes, las bombas y el
+   combustible. Si no tiene foto, lo dice y deja añadirla. Un recibo con `origen: 'whatsapp'` ya
+   muestra "Llegó por: WhatsApp", para cuando exista esa parte.
+10. **Recibos de ejemplo con foto.** Al cargar los carros de ejemplo se dibujan recibos inventados
+   para los últimos 40 días, y algunos quedan sin foto a propósito.
 
 Encontrados y corregidos de paso:
 - "12.345" galones, como sale en muchas bombas, se leía como doce mil galones.
@@ -76,7 +84,7 @@ Encontrados y corregidos de paso:
 - Editar el viaje de un carro retirado lo cambiaba de carro sin avisar.
 - Al borrar un recibo desde una casilla del cuadro, la lista de abajo quedaba vieja.
 
-**Cómo se probó:** 13 pruebas automáticas con los datos de ejemplo sobre el código real. Suman por
+**Cómo se probó:** 15 pruebas automáticas con los datos de ejemplo sobre el código real. Suman por
 aparte cada recibo y lo comparan con lo que muestra la pantalla: por carro y mes, el cuadro, el
 saldo de cada bomba y cada liquidación. Los datos guardados con la versión anterior abren y dan los
 mismos totales.

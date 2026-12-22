@@ -165,9 +165,7 @@ function subCombustible(c) {
     <div class="botonera tope"><button class="btn" data-acc="tanqueo" data-id="${c.id}">${icono('mas')} Anotar tanqueo</button>
       <button class="btn sec" data-acc="datosComb" data-id="${c.id}">Datos del combustible</button></div>
     <h2 class="grupo">Tanqueos</h2>
-    ${ts.length ? `<div class="tabla-simple"><table><thead><tr><th>Fecha</th><th class="der">Galones</th><th class="der">Valor</th><th class="der">Km</th><th>Lleno</th><th>Pagó</th></tr></thead>
-      <tbody>${ts.map(t => `<tr data-acc="verRecibo" data-id="${c.id}" data-r="${t.id}"><td>${fmtFecha(t.fecha)}</td><td class="der">${decimal(t.galones)}</td><td class="der">${pesos(t.monto)}</td>
-        <td class="der">${t.km ? miles(t.km) : '—'}</td><td>${t.lleno ? 'Sí' : 'No'}</td><td>${esc(nombrePago(t))}</td></tr>`).join('')}</tbody></table></div>`
+    ${ts.length ? listaGastos(c, ts, true)
     : '<p class="nada">Todavía no hay tanqueos anotados.</p>'}`;
 }
 

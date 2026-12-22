@@ -338,8 +338,37 @@ button.fila { font: inherit; color: inherit; width: 100%; border: 0; cursor: poi
 .tarjeta.bomba .saldo { font-size: 1.8rem; }
 .tarjeta.bomba details { width: 100%; }
 
-.resumen-gastos h2 { margin-bottom: .4rem; }
-.resumen-gastos .cuentas-viaje { margin-bottom: 0; }
+/* Gastos: foto del recibo, qué fue y cuánto. Las carpetas suman el total */
+.formas { margin-bottom: .8rem; }
+.gastos { display: grid; background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); margin-bottom: 1rem; overflow: hidden; }
+.gasto { display: flex; align-items: center; gap: .8rem; width: 100%; padding: .6rem .8rem; border: 0; border-bottom: 1px solid var(--linea); background: #fff; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.gasto:last-child { border-bottom: 0; }
+.gasto:hover { background: #e8eef7; }
+.gasto:focus-visible { outline-offset: -3px; }
+.que { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.que small, .valor small { color: var(--suave); font-size: .85rem; font-weight: 500; }
+.valor { flex: none; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.valor small { display: block; }
+.mini { flex: none; width: 3.2rem; height: 3.8rem; border-radius: 8px; overflow: hidden; background: #eef1f5; display: grid; place-items: center; }
+.mini img { width: 100%; height: 100%; object-fit: cover; font-size: 0; }
+.mini .falta-foto { font-size: .72rem; line-height: 1.15; text-align: center; color: var(--suave); font-weight: 650; }
+.mini.abono { background: var(--ok-f); color: var(--ok); }
+.carpeta { background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); margin-bottom: .7rem; overflow: hidden; }
+.carpeta summary { display: flex; align-items: center; gap: .8rem; min-height: 4rem; padding: .6rem .8rem; cursor: pointer; list-style: none; }
+.carpeta summary::-webkit-details-marker { display: none; }
+.carpeta summary:hover { background: #e8eef7; }
+.carpeta summary:focus-visible { outline-offset: -3px; }
+.carpeta summary .ico { transform: rotate(-90deg); color: var(--primario-2); }
+.carpeta[open] summary .ico { transform: rotate(90deg); }
+.carpeta summary .que b, .carpeta summary .valor { font-size: 1.1rem; }
+.carpeta .gastos { border-radius: 0; box-shadow: none; margin: 0; border-top: 2px solid var(--linea); }
+dialog .gastos { box-shadow: none; border: 1px solid var(--linea); }
+.visor { overflow: auto; max-height: 60dvh; border-radius: 10px; background: #eef1f5; text-align: center; }
+.visor .foto-grande { width: auto; max-width: 100%; max-height: 60dvh; min-height: 3rem; vertical-align: middle; cursor: zoom-in; }
+.visor.cerca .foto-grande { width: 220%; max-width: none; max-height: none; cursor: zoom-out; }
+.centro { text-align: center; }
+.visor + .ayuda { margin: .3rem 0 1rem; }
+
 .liquidacion { margin-bottom: 1rem; max-width: 46rem; }
 .liquidacion h2 { margin: .4rem 0 .6rem; }
 .cuentas-viaje { width: 100%; border-collapse: collapse; margin-bottom: 1rem; }
