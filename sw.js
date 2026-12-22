@@ -1,6 +1,6 @@
 // Permite abrir la app sin internet y mostrar avisos.
-const VERSION = 'flota-14';
-const ARCHIVOS = ['./', 'index.html', 'estilos.css', 'datos.js', 'app.js', 'recorridos.js', 'mecanica.js', 'cuentas.js', 'perfiles.js', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'icono.svg', 'manifest.json'];
+const VERSION = 'flota-15';
+const ARCHIVOS = ['./', 'index.html', 'estilos.css', 'datos.js', 'app.js', 'recorridos.js', 'mecanica.js', 'cuentas.js', 'perfiles.js', 'fuec.js', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'icono.svg', 'manifest.json'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()

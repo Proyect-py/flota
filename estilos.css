@@ -387,3 +387,25 @@ dialog .gastos { box-shadow: none; border: 1px solid var(--linea); }
 }
 .arriba .btn-ajustes .con-cuenta { margin-right: .7rem; }
 @media (max-width: 600px) { .arriba .btn-ajustes .con-cuenta { margin-right: 0; } }
+
+/* ---- FUEC ---- */
+@media (max-width: 899px) { .menu a { flex: auto; min-width: 0; padding-inline: .1rem; font-size: min(.78rem, 3.2vw); } }
+.pasos { display: grid; gap: .8rem; max-width: 46rem; }
+.paso h2 { display: flex; align-items: center; gap: .6rem; margin-bottom: .7rem; }
+.paso > .btn { margin-top: .6rem; }
+.paso .campo { margin-bottom: .6rem; }
+.paso .casilla { margin-bottom: 0; }
+.con-quitar { display: flex; gap: .5rem; margin-bottom: .6rem; }
+#fuec-revision { max-width: 46rem; }
+.hoja { max-width: 46rem; border: 1px solid var(--linea); box-shadow: var(--sombra); margin-bottom: 1rem; background: #fff; }
+.hoja svg, #impresion svg { display: block; width: 100%; height: auto; }
+.entrega { max-width: 46rem; padding-left: 2.4rem; }
+.entrega li { margin: .2rem 0; }
+.cartel.ojo { background: var(--pronto-f); }
+.cartel ul { margin: 0; padding-left: 1.3rem; }
+.sugeridos { margin: -.4rem 0 1rem; }
+.sugeridos .chip { font-size: .88rem; min-height: 2.4rem; }
+.logo-puesto { display: block; max-width: 12rem; max-height: 4rem; margin-bottom: .4rem; }
+#impresion { display: none; }
+@media print { #impresion { display: block; } #impresion > div { width: 8.5in; height: 10.99in; overflow: hidden; break-after: page; } #impresion > div:last-child { break-after: auto; } }
+@media (max-width: 600px) { .marca b { font-size: min(1.3rem, 5.2vw); } .fila { flex-wrap: wrap; } .fila .texto { min-width: min(9rem, 40%); } }

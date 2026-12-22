@@ -10,7 +10,7 @@ const grupo = () => { const p = yo(); return !p ? 'gerente' : ['conductor', 'mon
 const rutaInicio = () => grupo() === 'trabajador' ? '#/inicio' : '#/calendario';
 
 const VISTAS = {
-  empleado: ['calendario', 'carros', 'carro', 'historial', 'contratos', 'contrato', 'recorridos', 'recorrido', 'avisos', 'cuentas', 'viaje', 'ajustes'],
+  empleado: ['calendario', 'carros', 'carro', 'historial', 'contratos', 'contrato', 'fuecs', 'fuec', 'recorridos', 'recorrido', 'avisos', 'cuentas', 'viaje', 'ajustes'],
   trabajador: ['inicio', 'recorridos', 'recorrido', 'carro', 'viaje', 'ajustes'],
 };
 

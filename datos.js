@@ -18,6 +18,7 @@ const nuevoEstado = () => ({
   carros: [], agenda: {}, contratos: [], recorridos: [],
   conceptos: ['Combustible', 'Peajes', 'Parqueadero', 'Aseo y lavado', 'Monitora', 'Conductor', 'Viáticos', 'Mantenimiento', 'Repuestos', 'Llantas', 'Papeles y seguros', 'Varios'],
   bombas: [], viajes: [], personas: [], pin: '',
+  fuecEmpresa: {}, fuecs: [], // ver fuec.js
   avisosPapel: {}, // desde cuándo avisar cada papel en los carros nuevos: { SOAT: 7 }
 });
 
