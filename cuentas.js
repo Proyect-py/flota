@@ -467,7 +467,7 @@ Object.assign(ACC, {
   gMes: ({ n }) => { const [y, m] = ui.gMes.split('-').map(Number); ui.gMes = iso(new Date(y, m - 1 + +n, 1)).slice(0, 7); render(); },
   gModo: ({ v }) => { ui.gModo = v; render(); },
   gForma: ({ v }) => { ui.gForma = v; render(); },
-  zoom: (_, img) => img.closest('.visor').classList.toggle('cerca'),
+  zoom: (_, img) => { const v = img.closest('.visor'); v.classList.toggle('cerca'); v.scrollLeft = (v.scrollWidth - v.clientWidth) / 2; },
   gVer: ({ m }) => { ui.gMes = m; render(); },
   csvCarro: ({ id }) => {
     const c = carro(id), rs = gastosVistos(c).reverse(), coma = n => n ? String(n).replace('.', ',') : '';
