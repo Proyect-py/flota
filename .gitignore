@@ -1,0 +1,29 @@
+# Nunca subir claves ni datos reales de la empresa, los carros o los conductores
+.env
+.env.*
+*.key
+*.pem
+secretos*
+claves*
+
+# Copias de seguridad de la app (Ajustes → Descargar copia) y exportes
+flota-copia-*.json
+copia*.json
+*.csv
+*.xlsx
+*.xls
+
+# Fotos de recibos, documentos y cuentas reales
+recibos/
+fotos/
+datos-reales/
+documentos/
+*.pdf
+*.jpg
+*.jpeg
+*.heic
+
+# Sistema y editores
+.DS_Store
+.directory
+*.swp
