@@ -33,6 +33,25 @@ Revisión del código completo y pruebas automáticas con Playwright, usando sol
    que quitarle el viaje primero, y al pasarlo de carro se suelta del mantenimiento del carro
    anterior.
 
+4. **En el celular no se podía guardar un gasto.** La etiqueta oculta "Foto" de la tabla de
+   gastos se salía de la tabla y dejaba la página casi el doble de ancha que la pantalla. El botón
+   "Guardar gasto" quedaba fuera de alcance. Se arregló con `position: relative` en
+   `.tabla-simple`.
+
+## Prueba en celular (22-dic-2026)
+
+App publicada con GitHub Pages: https://proyect-py.github.io/flota/ (el repositorio pasó a
+público para esto). Se probó simulando un Pixel 7, con los datos de ejemplo y abriendo la app
+desde ese link, sin usar ningún PC como servidor. Resultados:
+- 54 pantallas sin errores.
+- La página tiene el mismo ancho que la pantalla.
+- Se puede añadir un gasto tocando los botones.
+- Los datos siguen ahí al recargar.
+- El cuadro, las bombas y la liquidación cuadran.
+
+Ojo: cada celular guarda sus propios datos. Lo que anote el papá no lo ve la abuela hasta que
+haya un servidor o una nube compartida.
+
 ## Fallos que faltan (en orden de importancia)
 
 1. **Los abonos a las bombas no se pueden corregir ni borrar.** Un abono mal escrito deja el
