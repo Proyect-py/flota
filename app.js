@@ -314,7 +314,7 @@ function vCarro(id, sub = 'papeles') {
 function subPapeles(c) {
   const orden = { mal: 0, pronto: 1, ok: 2 };
   const docs = c.docs.map(d => ({ d, s: estadoDoc(d) })).sort((a, b) => orden[a.s.k] - orden[b.s.k]);
-  return `<div class="filas">${docs.map(({ d, s }) => `<div class="fila ${s.k}">
+  return `${fuecDelCarro(c)}<h2 class="grupo">Otros papeles</h2><div class="filas">${docs.map(({ d, s }) => `<div class="fila ${s.k}">
       <div class="texto"><b>${esc(d.nombre)}</b><span class="badge ${s.k}">${s.t}</span>${s.k === 'ok' && d.vence && !d.noVence ? `<small>Avisa desde el ${fmtFecha(sumarDias(d.vence, -diasAviso(d, D.aviso)))}</small>` : ''}${d.nota ? `<small>${esc(d.nota)}</small>` : ''}</div>
       <button class="btn sec" data-acc="doc" data-id="${c.id}" data-d="${d.id}">Cambiar</button></div>`).join('') || '<p class="nada">Sin papeles.</p>'}</div>
     <button class="btn" data-acc="doc" data-id="${c.id}">${icono('mas')} Añadir otro papel</button>`;
@@ -396,10 +396,6 @@ function subDatos(c) {
     ${(ks => ks.length ? `<div class="filas">${ks.map(k => `<a class="fila enlace" href="#/contrato/${k.id}"><span class="etq">${esc(k.tipo)}</span>
       <div class="texto"><b>${esc(k.nombre)}</b><span>${rangoTexto(k)}</span></div>${icono('atras')}</a>`).join('')}</div>`
       : '<p class="nada">No está en ningún contrato.</p>')(D.contratos.filter(k => vigente(k) && k.carros.includes(c.id)))}
-    ${grupo() === 'trabajador' ? '' : `<h2 class="grupo">FUEC</h2>
-    ${(fs => fs.length ? `<div class="filas">${fs.map(filaFuec).join('')}</div>` : '<p class="nada">No tiene FUEC vigentes.</p>')(D.fuecs.filter(f => f.carro === c.id && sirve(f)))}
-    <div class="botonera sin-margen">${c.retirado ? '' : `<button class="btn" data-acc="nuevoFuec" data-carro="${c.id}">${icono('mas')} Hacer FUEC</button>`}
-      <button class="btn sec" data-acc="fuecCarro" data-id="${c.id}">Datos para el FUEC</button></div>`}
     <h2 class="grupo">Próximos días anotados</h2>
     ${proximos ? `<ul class="proximos">${proximos}</ul>` : '<p class="nada">No hay días anotados en el calendario.</p>'}
     <div class="botonera">
@@ -483,10 +479,7 @@ function vContrato(id) {
   ${cs.length ? `<div class="tarjetas">${cs.map(tarjetaCarro).join('')}</div>` : '<p class="nada">Todavía no tiene carros. Toque "Elegir carros".</p>'}
   <h2 class="grupo">Recorridos</h2>
   ${(rs => rs.length ? `<div class="tarjetas">${rs.map(r => tarjetaRecorrido(r)).join('')}</div>` : '<p class="nada">No tiene recorridos.</p>')(D.recorridos.filter(r => r.contrato === k.id))}
-  <h2 class="grupo">FUEC</h2>
-  ${(fs => fs.length ? `<div class="filas">${fs.map(filaFuec).join('')}</div>` : '<p class="nada">No tiene FUEC vigentes.</p>')(D.fuecs.filter(f => f.contrato === k.id && sirve(f)))}
-  <div class="botonera sin-margen">${vigente(k) ? `<button class="btn" data-acc="nuevoFuec" data-contrato="${k.id}">${icono('mas')} Hacer FUEC</button>` : ''}
-    <button class="btn sec" data-acc="fuecContrato" data-id="${k.id}">Datos para el FUEC</button></div>
+  ${vigente(k) && cs.length ? `<h2 class="grupo">FUEC</h2><div class="filas">${ordenar(cs.map(c => estadoUnidad(c, k))).map(filaUnidad).join('')}</div>` : ''}
   <div class="botonera">
     <button class="btn sec" data-acc="nuevoRecorrido" data-contrato="${k.id}">${icono('recorridos')} Añadir recorrido</button>
     <button class="btn" data-acc="carrosContrato" data-id="${k.id}">Elegir carros</button>

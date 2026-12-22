@@ -99,23 +99,18 @@ mismos totales.
 
 ## FUEC (22-dic-2026)
 
-Sección nueva (`fuec.js`): se elige el contrato y el carro, el conductor, el recorrido y las fechas se
-llenan solos; se revisa, se expide y sale en PDF para mandar o imprimir (original y copia).
+Los FUEC se hacen en SIROCO. Flota solo lleva el registro (`fuec.js`) y avisa cuándo toca sacar otro.
+Una primera versión de ese día los generaba: se quitó. Lo que alguien haya guardado con ella no se
+borra (`fuecsViejos` y los datos de empresa, contratos y conductores siguen en la copia), pero no cuenta.
 
-- **Norma:** Resolución 6652 de 2019 del Ministerio de Transporte, leída en el Diario Oficial 51.182
-  (contenido art. 3, número art. 4, firma del gerente art. 7, nada a mano art. 10, original y copia
-  art. 12, convenios art. 13, vigencia art. 15 y ficha técnica).
-- **Número:** 21 números. El extracto se cuenta por contrato y sigue la cuenta de los que ya se
-  hicieron por fuera de Flota.
-- **No deja expedir** si falta un dato, si las fechas se salen del contrato, o si la licencia, el SOAT,
-  la tecnomecánica, la tarjeta de operación o las pólizas están vencidos, pendientes o sin fecha.
-- **Lo expedido no se corrige ni se borra:** se anula y se hace otro.
-- **La firma no se pone sola:** queda el espacio para el gerente.
-- **Datos de ejemplo:** todo FUEC que los use sale marcado "EJEMPLO SIN VALIDEZ".
-- **Ojo, FUEC electrónico:** el Ministerio publicó en junio de 2026 un proyecto para expedirlo solo por
-  el RUNT. Cuando esa resolución salga y empiece a regir, Flota ya no podrá expedirlos por su cuenta.
-- **Límite:** cada aparato lleva su propia cuenta de números. Hasta que haya nube, expedir siempre
-  desde el mismo.
+- **Guardar:** foto o PDF, carro y fechas. Contrato, número y conductor son opcionales. El archivo
+  queda en el aparato y va en la copia de seguridad.
+- **Estado por carro y contrato:** vencido, por vencer, sin FUEC o al día. Dos seguidos cuentan como uno.
+- **Cuándo avisa** (Resolución 6652 de 2019, art. 15): cuando se va a vencer y el contrato sigue; o cuando
+  un carro entra a un contrato que ya lleva sus FUEC aquí y no tiene el suyo. Usa los avisos de siempre y
+  "¿Desde cuándo avisar?" (lo normal son 3 días).
+- **Cuándo no avisa:** si el FUEC llega hasta el fin del contrato, si el contrato terminó, si el carro se
+  retiró o si tocaron "Ya no necesita otro".
 
 ## Lo que falta
 

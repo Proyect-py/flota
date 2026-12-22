@@ -11,7 +11,7 @@ const rutaInicio = () => grupo() === 'trabajador' ? '#/inicio' : '#/calendario';
 
 const VISTAS = {
   empleado: ['calendario', 'carros', 'carro', 'historial', 'contratos', 'contrato', 'fuecs', 'fuec', 'recorridos', 'recorrido', 'avisos', 'cuentas', 'viaje', 'ajustes'],
-  trabajador: ['inicio', 'recorridos', 'recorrido', 'carro', 'viaje', 'ajustes'],
+  trabajador: ['inicio', 'recorridos', 'recorrido', 'carro', 'viaje', 'fuec', 'ajustes'],
 };
 
 function puede(que) {
@@ -26,6 +26,7 @@ function permitido(v, id) {
   if (v === 'inicio') return g === 'trabajador';
   if (g === 'trabajador' && v === 'carro') return id === yo()?.carro;
   if (g === 'trabajador' && v === 'viaje') return D.viajes.find(x => x.id === id)?.carro === yo()?.carro;
+  if (g === 'trabajador' && v === 'fuec') return !!yo().carro && fuec(id)?.carro === yo().carro;
   return !VISTAS[g] || VISTAS[g].includes(v);
 }
 
