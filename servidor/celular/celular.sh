@@ -94,7 +94,8 @@ estado() {
   salud && echo "Flota: prendida" || { echo "Flota: apagada. Lo último que dijo:"; tail -5 "$CASA/flota.log" 2>/dev/null; }
   dentro tailscale status --peers=false >/dev/null 2>&1 && echo "Tailscale: conectado" || echo "Tailscale: sin conectar"
   echo "Dirección: $(url | grep . || echo todavía no tiene)"
-  for b in /sys/class/power_supply/battery; do [ -r $b/capacity ] && echo "Batería: $(cat $b/capacity) %, $(($(cat $b/temp 2>/dev/null || echo 0) / 10)) °C"; done
+  b=/sys/class/power_supply/battery
+  if [ -r $b/capacity ]; then echo "Batería: $(cat $b/capacity) %, $(($(cat $b/temp 2>/dev/null || echo 0) / 10)) °C"; fi
 }
 publicar() {
   dentro tailscale funnel --bg 8787 || mal "Tailscale no dejó publicar. Si mostró una página, ábrela, apruébala y repite."

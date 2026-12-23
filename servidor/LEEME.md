@@ -30,8 +30,23 @@ systemctl --user enable --now flota && loginctl enable-linger
 
 Actualizar: `git pull` y `systemctl --user restart flota`. El equipo no se puede dormir.
 
-En Android el programa debería correr igual en Termux (`pkg install nodejs-lts`), pero no se ha probado en
-un celular, y la app oficial de Tailscale para Android no trae Funnel.
+## En un celular Android con root
+
+`celular/enviar.sh` lo instala desde un PC con Linux, con el celular por USB: pone un Alpine pequeño (arm64) en
+`/data/flota`, con Node y Tailscale adentro, sin apps y sin tocar Android. Flota corre con un usuario sin
+permisos, prende sola con el celular (Magisk, `service.d`) y se levanta si se cae.
+
+```sh
+cd servidor/celular
+./enviar.sh               # instala; repetirlo actualiza y conserva los datos
+./enviar.sh conectar      # muestra el link para unirlo a Tailscale
+./enviar.sh publicar      # le da la dirección pública
+./enviar.sh link-dueno    # crea la cuenta que administra
+./enviar.sh estado        # también: parar, arrancar, copia, nueva-clave <celular>, entrar
+```
+
+`copia` la baja al PC, en `~/flota-copias`. En la consola de Tailscale hay que apagar el vencimiento de la llave de
+ese equipo, o se desconecta a los 180 días. Probado con un arm64 simulado; falta en un celular real.
 
 | Variable | Qué es | Normal |
 |---|---|---|
