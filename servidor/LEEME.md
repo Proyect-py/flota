@@ -30,6 +30,21 @@ systemctl --user enable --now flota && loginctl enable-linger
 
 Actualizar: `git pull` y `systemctl --user restart flota`. El equipo no se puede dormir.
 
+## En un celular Android sin root (Termux)
+
+Sirve desde Tailscale 1.104, que ya corre en Android sin root. No borra ni desbloquea nada. Con Termux y Termux:Boot
+de F-Droid (no los de Play), en Termux:
+
+```sh
+pkg install -y git && git clone https://github.com/Proyect-py/flota flota-servidor
+bash flota-servidor/servidor/celular/termux.sh instalar
+```
+
+Al abrir Termux de nuevo queda el comando corto `flota`: `flota conectar`, `flota publicar`, `flota link-dueno`,
+`flota estado`, `flota parar`, `flota arrancar`, `flota actualizar`. Prende solo al encender el celular, se levanta si
+se cae, y abrir Termux la revive si Android la cerró. Los datos quedan dentro de Termux: **desinstalarlo los borra**.
+Probado con Node de 32 bits simulado; falta en un celular real.
+
 ## En un celular Android con root
 
 `celular/enviar.sh` lo instala desde un PC con Linux, con el celular por USB: pone un Alpine pequeño (arm64) en
