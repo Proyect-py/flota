@@ -5,7 +5,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { abrirBase, huella, azar, nuevoId } from './base.mjs';
-import { cifrar, comprobar, claveFloja, celularLimpio, Limite } from './claves.mjs';
+import { cifrar, comprobar, claveFloja, celularLimpio, Limite } from './contrasenas.mjs';
 import { puedeLeerArchivo, puedeCambiarArchivo, esId, carroDe } from './permisos.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url)), APP = path.dirname(AQUI);
