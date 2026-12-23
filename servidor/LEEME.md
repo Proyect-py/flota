@@ -36,6 +36,7 @@ Sirve desde Tailscale 1.104, que ya corre en Android sin root. No borra ni desbl
 de F-Droid (no los de Play), en Termux:
 
 ```sh
+apt update && apt full-upgrade -y   # sin esto, git falla en un Termux recién instalado
 pkg install -y git && git clone https://github.com/Proyect-py/flota flota-servidor
 bash flota-servidor/servidor/celular/termux.sh instalar
 ```
@@ -43,7 +44,7 @@ bash flota-servidor/servidor/celular/termux.sh instalar
 Al abrir Termux de nuevo queda el comando corto `flota`: `flota conectar`, `flota publicar`, `flota link-dueno`,
 `flota estado`, `flota parar`, `flota arrancar`, `flota actualizar`. Prende solo al encender el celular, se levanta si
 se cae, y abrir Termux la revive si Android la cerró. Los datos quedan dentro de Termux: **desinstalarlo los borra**.
-Probado con Node de 32 bits simulado; falta en un celular real.
+Prendió en un Redmi 9A (aarch64, MIUI 12.5, Node 24.24); falta comprobar ahí el link público y el reinicio.
 
 ## En un celular Android con root
 
