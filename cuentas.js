@@ -272,8 +272,8 @@ function subRecibos(c) {
       <button class="chip" data-acc="hoja" data-m="${y}" aria-pressed="${anual}">Todo ${y}</button>${MESES.map((t, i) => { const m = `${y}-${pad(i + 1)}`; return `<button class="chip${con.has(m) ? '' : ' vacia'}" data-acc="hoja" data-m="${m}" aria-pressed="${m === hoja}">${t}</button>`; }).join('')}</div>
     <div class="totales una"><div><span>Gastos de ${anual ? y : nombreMes(hoja).toLowerCase()}</span><b>${pesos(suma(rs))}</b>
       <small>${plural(rs.length, 'gasto')}${sinFoto ? ` · ${sinFoto} sin foto del recibo` : ''}${afuera ? ` · Sin sumar: ${pesos(afuera)}` : ''}</small></div>
-      <button class="btn" data-acc="recibo" data-id="${c.id}">${icono('camara')} Añadir con foto</button></div>
-    <p class="ayuda">${anual ? 'Toque un mes para ver sus días.' : escribe ? 'Toque una casilla y escriba el valor.' : 'Toque una casilla para ver sus recibos.'} <button class="enlace" data-acc="columnas">¿Qué va en cada columna?</button></p>
+      <button class="btn" data-acc="recibo" data-id="${c.id}">${icono('camara')} Con foto</button></div>
+    <p class="ayuda">${anual ? 'Toque un mes para ver sus días.' : escribe ? 'Toque una casilla y escriba.' : 'Toque una casilla para ver sus recibos.'} <button class="enlace" data-acc="columnas">¿Qué va en cada columna?</button></p>
     ${leyenda(rs)}
     <div class="tabla cuadro hoja" data-guarda="${c.id}/${hoja}" tabindex="0" aria-label="Gastos de ${esc(c.placa)}"><table>
       <thead><tr><th class="esquina">${anual ? 'Mes' : 'Día'}</th><th class="tot">Total</th>${D.conceptos.map(k => `<th>${esc(k)}</th>`).join('')}<th>${anual ? 'Km recorridos' : 'Kilometraje'}</th>${anual ? '' : '<th>Detalle</th>'}</tr></thead>

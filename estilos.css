@@ -663,14 +663,16 @@ details[open] > summary::after { transform: rotate(225deg); margin-top: .25em; }
 
 /* ---- Cuadrícula de un carro y de un viaje: se escribe en la casilla, como en el Excel ---- */
 .enlace { border: 0; background: none; padding: .3rem 0; font: inherit; font-weight: 650; color: var(--primario-2); text-decoration: underline; cursor: pointer; }
-.hojas { position: relative; display: flex; gap: .4rem; overflow-x: auto; padding: .2rem 0 .5rem; margin-bottom: .5rem; }
+.hojas { scrollbar-width: none; position: relative; display: flex; gap: .4rem; overflow-x: auto; padding: .2rem 0 .5rem; margin-bottom: .5rem; }
+.hojas::-webkit-scrollbar { display: none; }
 .hojas .chip { flex: none; padding: .3rem .9rem; }
 .hojas .chip.vacia:not([aria-pressed="true"]) { color: var(--suave); font-weight: 500; border-style: dashed; }
 .hojas select { flex: none; width: auto; min-height: 2.6rem; }
 .totales.una { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); padding: .8rem 1rem; }
 .totales.una div { flex: 1 1 12rem; padding: 0; box-shadow: none; }
 .hoja { max-height: calc(100vh - 8rem); max-height: calc(100dvh - 8rem); }
-.hoja td button, .cuadro.hoja td button.con { min-width: 5.6rem; height: 2.5rem; position: relative; padding: 0 .1rem 0 1.1rem; }
+.hoja td button, .cuadro.hoja td button.con { min-width: 5.8rem; height: 2.5rem; position: relative; padding: 0 .1rem; }
+.cuadro.hoja td button.con { min-width: 6.6rem; padding-left: 1.1rem; }
 .hoja td button { display: flex; align-items: center; justify-content: flex-end; gap: .3rem; }
 .hoja td button .ico { width: .95em; height: .95em; color: var(--primario-2); }
 .hoja td button s { color: var(--mal); }
@@ -715,9 +717,10 @@ details[open] > summary::after { transform: rotate(225deg); margin-top: .25em; }
 @media (max-width: 700px) {
   .pestanas:not(.tres) { display: flex; flex-wrap: wrap; } .pestanas:not(.tres) a { flex: 1 1 auto; padding-inline: .6rem; }
   .hojas .chip { padding: .2rem .75rem; }
-  .totales.una .btn { flex: 1 1 auto; }
+  .totales.una { padding: .5rem .7rem; margin-bottom: .5rem; flex-wrap: nowrap; } .totales.una div { flex: 1 1 auto; min-width: 0; }
+  .totales.una .btn { flex: none; padding-inline: .7rem; } .totales.una b { font-size: 1.25rem; }
   .hoja { max-height: calc(100vh - 6.5rem); max-height: calc(100dvh - 6.5rem); }
-  .hoja td button, .cuadro.hoja td button.con { min-width: 5rem; height: 2.35rem; }
+  .hoja td button { min-width: 5.6rem; height: 2.35rem; } .cuadro.hoja td button.con { min-width: 6.4rem; height: 2.35rem; }
   .tabla td.escribe input { width: 6.4rem; }
   .barra-casilla { gap: .35rem; padding: .5rem .75rem; padding-bottom: calc(.5rem + env(safe-area-inset-bottom)); }
   .barra-casilla .botonera { margin: 0 auto; }
