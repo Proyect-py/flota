@@ -120,7 +120,8 @@
   const ocupado = () => !!$('dialog[open]') || /\/editar$/.test(location.hash) || (document.activeElement?.matches?.('#main input:not([type=search]), #main textarea, #main select') && !pantalla);
   let andando = null, otra = false, reloj = 0, espera = 0;
   const programar = (ms = 60) => { clearTimeout(reloj); reloj = setTimeout(sincronizar, ms); };
-  const pendientes = () => { const local = aplanar(D); return diferencias(base, local).filter(o => !devolver.has(clave(o.t, o.id)) && !(o.x && sueltas.has(clave(o.t, o.id)))); };
+  // Del conductor solo se manda lo que él anota: lo demás (listas, mantenimientos) lo pone el servidor
+  const pendientes = () => { const local = aplanar(D); return diferencias(base, local).filter(o => (!conductor() || ['recibos', 'lecturas'].includes(o.t)) && !devolver.has(clave(o.t, o.id)) && !(o.x && sueltas.has(clave(o.t, o.id)))); };
 
   function sincronizar() {
     if (andando) { otra = true; return andando; }
@@ -238,7 +239,7 @@
 
   // ---------- Ajustes de la pantalla ----------
   // El conductor solo tiene los botones que el servidor le va a aceptar
-  const DEL_CONDUCTOR = new Set(['recibo', 'tanqueo', 'lectura', 'verRecibo', 'gastoViaje', 'zoom', 'gMes', 'gModo', 'gForma', 'gVer', 'csvCarro', 'mandarFuec', 'imprimir', 'permiso', 'claveMia', 'salirCuenta']);
+  const DEL_CONDUCTOR = new Set(['recibo', 'tanqueo', 'lectura', 'verRecibo', 'gastoViaje', 'zoom', 'gMes', 'gModo', 'gForma', 'gVer', 'csvCarro', 'mandarFuec', 'imprimir', 'miCarro', 'permiso', 'claveMia', 'salirCuenta']);
   const SIN_NUBE = new Set(['ejemplo', 'borrarTodo', 'cambiarPerfil', 'exportar']); // eran para un solo aparato
   const renderApp = render;
   render = () => {
@@ -272,8 +273,9 @@
     <p>Los datos están en el servidor de Flota, y cada día se guarda una copia ahí mismo.</p>
     ${cuenta.admin ? '<p id="ultima-copia"></p>' : ''}
     <div class="botonera">${cuenta.admin ? '<a class="btn" href="/api/copia" download>Descargar copia completa</a>' : ''}
-      <label class="btn sec">Traer lo de otro celular<input type="file" accept=".json,application/json" data-traer hidden></label></div>
-    <p class="ayuda">Para traer lo que alguien anotó antes de tener cuenta: en ese celular abra la Flota de antes, entre a Ajustes y toque "Descargar copia". Luego elija aquí ese archivo. Se suma a lo que hay y no se repite.</p></section>`;
+      <label class="btn sec">Traer el Excel de SIROCO o una copia<input type="file" accept=".xls,.html,.json,application/json,application/vnd.ms-excel" multiple data-traer hidden></label></div>
+    <p class="ayuda">De SIROCO sirve el "Listado de vehículos, detallado conductores", tal como se descarga. Se puede volver a traer cuando cambie: actualiza los papeles que venzan después y suma lo nuevo.</p>
+    <p class="ayuda">Para traer lo que alguien anotó antes de tener cuenta: en ese celular abra la Flota de antes, entre a Ajustes y toque "Descargar copia". Luego elija aquí ese archivo, o varios a la vez. Se suma a lo que hay y no se repite.</p></section>`;
 
   let gente = null;
   async function cargarCuentas() {
@@ -321,7 +323,14 @@
       const hacer = (accion, bien) => () => { pedirAlgo('cuentas', { id, accion }, bien); };
       const b = [];
       if (c.activa) b.push({ texto: 'Mandarle un link para una clave nueva', accion: async () => { const r = await pedirAlgo('cuentas', { id, accion: 'nueva-clave' }); if (r) await compartir(`${c.nombre.split(' ')[0]}, ponga aquí su clave nueva de Flota. El link sirve 2 días y una sola vez:`, `${location.origin}/#/clave/${r.token}`); } });
-      if (c.rol === 'conductor' && persona(c.persona)) b.push({ texto: 'Asignarle un carro', accion: () => { setTimeout(() => dlgPersona(persona(c.persona))); } });
+      if (c.rol === 'conductor' && persona(c.persona)) b.push({ texto: 'Elegir los carros que maneja', accion: () => { setTimeout(() => dlgPersona(persona(c.persona))); } });
+      // Si la familia ya lo tenía anotado, su cuenta toma esa ficha: carros, licencia y teléfono
+      const conCuenta = new Set(gente.cuentas.map(x => x.persona)), sueltos = D.personas.filter(p => p.rol === 'conductor' && !conCuenta.has(p.id)).sort((a, b) => a.nombre.localeCompare(b.nombre));
+      if (c.rol === 'conductor' && persona(c.persona) && sueltos.length) b.push({ texto: 'Ya está en la lista: decir cuál es', accion: () => { setTimeout(() => {
+        const cel = x => String(x || '').replace(/\D/g, '').slice(-10), igualito = sueltos.find(p => mismoNombre(p.nombre, c.nombre)) || sueltos.find(p => cel(p.telefono) && cel(p.telefono) === cel(c.celular));
+        dialogo(`¿Cuál conductor es ${esc(c.nombre)}?`, `<p>Su cuenta queda con los carros y la licencia del que elija. Verá los papeles de esos carros.</p>${campo('Conductor', opciones('p', [['', 'Elija'], ...sueltos.map(p => [p.id, p.nombre])], igualito?.id || ''))}`,
+          v => { if (!v.p) return avisar('Elija el conductor'), false; unirPersonas(persona(c.persona), persona(v.p)); guardarYMostrar('Listo'); });
+      }); } });
       if (cuenta.admin && c.id !== cuenta.id) {
         if (c.rol === 'familia' && c.activa) b.push(c.admin ? { texto: 'Que ya no administre', accion: hacer('no-admin', 'Listo') } : { texto: 'Que también administre', accion: hacer('admin', 'Listo') });
         b.push(c.activa ? { texto: 'Quitarle el acceso', clase: 'peligro-sec', accion: hacer('quitar', 'Ya no puede entrar') } : { texto: 'Devolverle el acceso', accion: hacer('devolver', 'Ya puede entrar') });
@@ -330,22 +339,43 @@
     },
   });
 
+  // ---------- Traer archivos ----------
+  // Uno por uno: los recibos de un año con sus fotos no caben juntos en la memoria de un celular
+  const PARTES = [['carros', 'carro'], ['personas', 'persona'], ['recibos', 'recibo'], ['papeles', 'papel', 'papeles'], ['contratos', 'contrato'], ['viajes', 'viaje'], ['fuecs', 'FUEC', 'FUEC'], ['dias', 'día del calendario', 'días del calendario']];
+  const foto_ = async url => (await fetch(url)).blob();
+  let trayendo = false;
   document.addEventListener('change', async e => {
-    const f = e.target.matches?.('[data-traer]') && e.target.files[0];
-    if (!f) return;
+    const fs = e.target.matches?.('[data-traer]') ? [...e.target.files].sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true })) : [];
+    if (!fs.length) return;
     e.target.value = '';
+    if (trayendo) return avisar('Espere a que termine de traer lo anterior');
+    trayendo = true;
+    const vamos = (i, que) => fs.length > 1 && avisar(`${que} ${i + 1} de ${fs.length}…`);
     try {
-      const copia = JSON.parse(await f.text());
-      if (copia.app !== 'flota' || !Array.isArray(copia.datos?.carros)) throw new Error('Ese archivo no es una copia de Flota');
       normalizar();
-      const otro = Object.assign(nuevoEstado(), copia.datos), prueba = JSON.parse(JSON.stringify(D)), { n, fotos } = juntar(prueba, otro, nuevoEstado());
-      const partes = [[n.carros, 'carro'], [n.recibos, 'recibo'], [n.papeles, 'papel', 'papeles'], [n.contratos, 'contrato'], [n.viajes, 'viaje'], [n.fuecs, 'FUEC', 'FUEC'], [n.dias, 'día del calendario', 'días del calendario']].filter(x => x[0]).map(x => plural(...x));
+      const prueba = JSON.parse(JSON.stringify(D)), total = {}, dudas = [];
+      for (const [i, f] of fs.entries()) {
+        vamos(i, 'Leyendo');
+        const x = await leerArchivo(f), { n } = juntar(prueba, Object.assign(nuevoEstado(), x.datos), nuevoEstado());
+        for (const k of Object.keys(n)) total[k] = (total[k] || 0) + n[k];
+        dudas.push(...x.dudas);
+      }
+      const partes = PARTES.filter(([k]) => total[k]).map(([k, ...t]) => plural(total[k], ...t));
       if (igual(prueba, JSON.parse(JSON.stringify(D)))) return avisar('Todo lo de ese archivo ya está en Flota');
       if (!await confirmar(`Se ${partes.length ? 'suman ' + partes.join(', ') : 'completan algunos datos'}. Lo que ya está no se borra. ¿Seguir?`, 'Sí, traer')) return;
-      for (const k of fotos) if (copia.fotos?.[k]) await Fotos.poner(k, await (await fetch(copia.fotos[k])).blob());
-      juntar(D, otro, nuevoEstado()); // otra vez y de un solo golpe: mientras se guardaban las fotos pudo llegar algo nuevo
-      guardarYMostrar('Datos traídos. Se están mandando');
+      for (const [i, f] of fs.entries()) {
+        vamos(i, 'Trayendo');
+        const x = await leerArchivo(f), otro = Object.assign(nuevoEstado(), x.datos);
+        const { fotos } = juntar(JSON.parse(JSON.stringify(D)), otro, nuevoEstado());
+        for (const k of fotos) if (x.fotos?.[k]) await Fotos.poner(k, await foto_(x.fotos[k]));
+        juntar(D, otro, nuevoEstado()); // otra vez y de un solo golpe: mientras se guardaban las fotos pudo llegar algo nuevo
+        guardar();
+        if (fs.length > 1) { await sincronizar(); await sincronizar(); } // el siguiente empieza cuando este ya se mandó con sus fotos
+      }
+      guardarYMostrar(fs.length > 1 ? 'Ya está todo' : 'Datos traídos. Se están mandando');
+      if (dudas.length) dialogo('Para revisar', `<p>Esto venía incompleto o distinto. No se inventó nada: corríjalo cuando tenga el dato.</p><ul class="notas">${[...new Set(dudas)].map(d => `<li>${esc(d)}</li>`).join('')}</ul>`);
     } catch (err) { avisar('No se pudo traer: ' + err.message); }
+    finally { trayendo = false; }
   });
 
   // ---------- Arranque ----------

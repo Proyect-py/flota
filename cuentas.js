@@ -373,11 +373,11 @@ function dlgViaje(v) {
   const nuevo = !v;
   v ??= { carro: activos()[0]?.id, conductor: '', destino: '', contrato: '', salida: hoy(), regreso: '', kmSalida: '', anticipo: '', cobrado: '', nota: '' };
   const conductores = D.personas.filter(p => p.rol === 'conductor').map(p => p.nombre);
-  dialogo(nuevo ? 'Nuevo viaje' : 'Editar viaje', `
+  const dlg = dialogo(nuevo ? 'Nuevo viaje' : 'Editar viaje', `
     ${campo('¿A dónde va?', entrada('destino', v.destino, 'required placeholder="Ej: Melgar"'))}
     <div class="dos">
       ${campo('Carro', opciones('carro', D.carros.filter(c => !c.retirado || c.id === v.carro).sort((a, b) => a.placa.localeCompare(b.placa)).map(c => [c.id, `${c.placa} · ${c.tipo}`]), v.carro))}
-      ${campo('Conductor', entrada('conductor', v.conductor, 'list="lista-conductores" placeholder="Vacío = el del carro"'))}
+      ${campo('Conductor', entrada('conductor', v.conductor, 'list="lista-conductores" placeholder="Vacío = el activo del carro"'))}${sugerirConductor(carro(v.carro))}
       ${campo('Sale el', `<input type="date" name="salida" value="${v.salida}" required>`)}
       ${campo('Regresa el', `<input type="date" name="regreso" value="${v.regreso || ''}">`)}
       ${campo('Plata que se le entrega al conductor', entrada('anticipo', v.anticipo ? miles(v.anticipo) : '', 'inputmode="numeric" placeholder="Ej: 800.000"'))}
@@ -414,6 +414,7 @@ function dlgViaje(v) {
       location.hash = `#/viaje/${v.id}`;
       guardarYMostrar('Viaje creado');
     }, { guardar: nuevo ? 'Crear viaje' : 'Guardar' });
+  $('[name=carro]', dlg).onchange = e => { $('.conductores', dlg).innerHTML = botonesConductor(carro(e.target.value)); };
 }
 
 function dlgLiquidar(v) {

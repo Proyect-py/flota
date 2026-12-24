@@ -247,6 +247,7 @@ a.tarjeta:hover { border-color: var(--primario-2); }
 .cabecera-contrato p { margin: 0; color: var(--suave); }
 .lista-casillas .casilla { border-bottom: 1px solid var(--linea); padding: .4rem 0; margin: 0; }
 .lista-casillas .casilla span { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.lista-casillas.corta { max-height: 40vh; overflow-y: auto; }
 .lista-casillas small { width: 100%; color: var(--suave); font-weight: 500; }
 .sel-contrato { display: flex; align-items: center; gap: .5rem; font-weight: 650; }
 .sel-contrato select { width: auto; max-width: 16rem; }
@@ -401,6 +402,11 @@ dialog .gastos { box-shadow: none; border: 1px solid var(--linea); }
    En el celular todo se mide con la letra base (rem): al bajarla se achican juntos letra, botones y espacios,
    y "Tamaño de la letra" en Ajustes los vuelve a agrandar. */
 .solo-cel, .tira, .segmento, .btn.filtrar { display: none; }
+.tira.siempre { display: flex; align-items: center; gap: .8rem; min-height: 3rem; padding: .5rem 1rem; margin-bottom: .9rem; border-radius: 10px; background: var(--pronto-f); color: var(--pronto); text-decoration: none; }
+.tira.siempre b { flex: 1; } .tira.siempre .ico:last-child { transform: rotate(180deg); }
+.chips.tope { margin: 0 0 1rem; }
+.fila.elegir .chips { flex: 1; margin: 0; }
+.conductores:empty { display: none; }
 .extra:not(.filtros) { display: contents; }
 .listas summary { display: none; }
 .hechos > summary::after, .listas > summary::after { content: ""; width: .5em; height: .5em; margin: -.25em 0 0 .6em; border: solid var(--suave); border-width: 0 2px 2px 0; transform: rotate(45deg); }

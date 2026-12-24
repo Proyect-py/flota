@@ -76,13 +76,21 @@ Lo decide el servidor (`permisos.mjs`); la pantalla solo esconde botones.
 
 - **Familia:** ve y cambia todo. Cualquiera puede mandarle a otro un link para poner una clave nueva.
 - **Quien administra** (familia): además prende o apaga el registro, da o quita accesos y descarga la copia completa.
-- **Conductor:** el carro que la familia le ponga en su ficha de Personas. Sin carro no ve ninguno.
-  - Ve: su carro, papeles, FUEC, calendario, recorridos, contratos (sin valor ni contacto) y sus viajes (sin lo cobrado).
-  - Recibos: los que subió él y los que la oficina anotó con la plata de su viaje. No ve los demás del carro.
+- **Conductor:** los carros que la familia le ponga en su ficha, sea el activo o un ocasional. Sin carro no ve ninguno.
+  - Ve: sus carros, papeles, FUEC, calendario, recorridos, contratos (sin valor ni contacto) y sus viajes (sin lo cobrado).
+  - Recibos: los que subió él y los que la oficina anotó con la plata de su viaje. No ve los demás del carro, ni los viajes de los otros conductores.
+  - Si la familia ya lo tenía en la lista: Quién puede entrar > Cambiar > "Ya está en la lista: decir cuál es".
   - Puede subir recibos, corregir los suyos mientras el viaje no esté liquidado y anotar kilometraje. No borra.
 
 El registro usa dos links con claves de 256 bits. El de conductores nace apagado. "Cerrar el registro y elegir
 quién queda" quita el acceso a los demás y apaga los dos. Volver a prender uno saca un link nuevo.
+
+## Traer los carros de SIROCO
+
+En Ajustes > Copias, "Traer el Excel de SIROCO o una copia": sirve el "Listado de vehículos Afiliados, detallado
+conductores", tal como se descarga. Lo lee `siroco.js` en el aparato de quien lo elige. Suma carros, papeles y conductores;
+al traerlo otra vez pone al día lo que vence después y no repite. Si un carro trae un solo conductor, ese es el activo;
+si trae varios, se elige en Carros > Conductores. Lo dudoso sale en una lista al terminar.
 
 ## Cómo se guarda
 

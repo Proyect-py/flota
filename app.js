@@ -25,7 +25,7 @@ const ICONOS = {
 const icono = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[n]}</svg>`;
 
 // Estado de la pantalla (no se guarda)
-const ui = { mes: hoy().slice(0, 7), vinc: '', buscar: '', puestos: '', agrupar: 'vinculacion', tipoC: '', verTerm: false, contratoCal: '', filtros: false };
+const ui = { mes: hoy().slice(0, 7), vinc: '', buscar: '', puestos: '', agrupar: 'vinculacion', tipoC: '', verTerm: false, contratoCal: '', filtros: false, buscarC: '', miCarro: '' };
 const despues = [];
 
 // ---------- Ayudas para formularios ----------
@@ -99,10 +99,10 @@ function render() {
   const vistas = { calendario: vCalendario, carros: vCarros, carro: () => vCarro(id, sub), avisos: vAvisos, historial: vHistorial, ajustes: () => vPerfil() + (puede('configurar') ? vAjustes() : ''),
     cuentas: () => vCuentas(id), viaje: () => vViaje(id), inicio: () => vInicio(), contratos: vContratos, contrato: () => vContrato(id),
     recorridos: () => vRecorridos(), recorrido: () => vRecorrido(id, sub),
-    fuecs: () => vFuecs(id), fuec: () => vFuec(id) };
+    fuecs: () => vFuecs(id), fuec: () => vFuec(id), conductores: () => vConductores(id) };
   window.limpiarMapa?.();
   $('#main').innerHTML = (EN_CONTRATOS.includes(v) && grupo() !== 'trabajador' ? secciones(v) : '') + (vistas[v] || vCalendario)();
-  const activa = { carro: 'carros', historial: 'carros', contrato: 'contratos', recorrido: 'recorridos', viaje: 'cuentas', fuec: 'fuecs' }[v] || v;
+  const activa = { carro: 'carros', historial: 'carros', conductores: 'carros', contrato: 'contratos', recorrido: 'recorridos', viaje: 'cuentas', fuec: 'fuecs' }[v] || v;
   window.aplicarPerfil?.();
   document.querySelectorAll('[data-v]').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === activa));
   $('.menu [data-v=contratos]').classList.toggle('dentro', EN_CONTRATOS.includes(activa));
@@ -200,7 +200,7 @@ function dlgDia(id, f) {
     <fieldset class="opciones"><legend>¿Cómo está este día?</legend>${opciones}</fieldset>
     ${vig.length ? campo('Contrato (opcional)', `<select name="contrato"><option value="">Ninguno</option>${vig.map(k => `<option value="${k.id}"${a.contrato === k.id ? ' selected' : ''}>${esc(k.nombre)}</option>`).join('')}</select>`) : ''}
     ${campo('¿En qué está? (cliente, ruta o servicio)', entrada('que', a.que, 'placeholder="Ej: Colegio San José"'))}
-    ${campo('Conductor', entrada('conductor', a.conductor ?? c.conductor))}
+    ${campo('Conductor', entrada('conductor', a.conductor ?? c.conductor))}${sugerirConductor(c)}
     ${campo('Nota', entrada('nota', a.nota))}
     ${campo('Repetir hasta el día', `<input type="date" name="hasta" min="${f}">`, 'Opcional: para anotar varios días seguidos de una vez.')}`,
     v => {
@@ -225,7 +225,7 @@ function vCarros() {
   if (!activos().length) return vacio();
   const puestos = [...new Set(activos().map(c => c.puestos).filter(Boolean))].sort((a, b) => a - b);
   return `<div class="titulo"><h1>Carros <small>${activos().length}</small></h1>
-    <div class="botonera sin-margen"><a class="btn sec" href="#/historial">${icono('historial')} Retirados (${retirados().length})</a>
+    <div class="botonera sin-margen"><a class="btn sec" href="#/conductores">Conductores</a><a class="btn sec" href="#/historial">${icono('historial')} Retirados (${retirados().length})</a>
     <button class="btn" data-acc="nuevoCarro">${icono('mas')} <span>Añadir<span class="solo-pc"> carro</span></span></button></div></div>
   <div class="filtros">
     <label class="buscar">${icono('buscar')}<input type="search" data-ui="buscar" value="${esc(ui.buscar)}" placeholder="Buscar placa, conductor, número…" aria-label="Buscar"></label>
@@ -237,6 +237,7 @@ function vCarros() {
       .map(([k, t]) => `<option value="${k}"${k === ui.agrupar ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
     </div></div>
   </div>
+  ${(n => n ? `<a class="tira pronto siempre" href="#/conductores">${icono('carros')}<b>Falta elegir el conductor activo en ${plural(n, 'carro')}</b><span>Elegir</span>${icono('atras')}</a>` : '')(sinActivo().length)}
   <div id="lista">${listaCarros()}</div>`;
 }
 
@@ -244,7 +245,7 @@ function listaCarros() {
   const q = ui.buscar.trim().toLowerCase();
   const carros = activos().filter(c =>
     (!ui.vinc || c.vinculacion === ui.vinc) && (!ui.puestos || String(c.puestos) === ui.puestos) &&
-    (!q || [c.placa, c.interno, c.conductor, c.propietario, c.marca, c.linea, ...(c.etiquetas || []), ...nombresContratos(c)].join(' ').toLowerCase().includes(q)));
+    (!q || [c.placa, c.interno, ...conductoresDe(c).map(x => x.nombre), c.propietario, c.marca, c.linea, ...(c.etiquetas || []), ...nombresContratos(c)].join(' ').toLowerCase().includes(q)));
   if (!carros.length) return '<p class="nada">No hay carros con esa búsqueda.</p>';
   const grupos = {};
   for (const c of carros) {
@@ -265,7 +266,7 @@ function tarjetaCarro(c) {
     ${placa(c.placa)}
     <div class="info"><b>${esc([c.marca, c.linea].filter(Boolean).join(' ') || c.tipo)}</b>
       <span>${esc(c.tipo)} · ${c.puestos || '?'} puestos${c.interno ? ` · Nº ${esc(c.interno)}` : ''}</span>
-      ${c.conductor ? `<span>Conductor: ${esc(c.conductor)}</span>` : ''}</div>
+      ${(n => c.conductor ? `<span>Conductor: ${esc(c.conductor)}${n > 1 ? ` y ${n - 1} más` : ''}</span>` : n ? `<span>${n > 1 ? `${n} conductores · falta elegir el activo` : 'Falta elegir el conductor activo'}</span>` : '')(conductoresDe(c).length)}</div>
     <div class="estados"><span class="etq${ui.agrupar === 'vinculacion' ? ' repetida' : ''}">${esc(c.vinculacion)}</span>${nombresContratos(c).map(n => `<span class="etq contrato">${esc(n)}</span>`).join('')}
       ${mal ? `<span class="badge mal">${plural(mal, 'papel vencido o pendiente', 'papeles vencidos o pendientes')}</span>` : ''}
       ${pronto ? `<span class="badge pronto">${plural(pronto, 'papel por revisar', 'papeles por revisar')}</span>` : ''}
@@ -274,6 +275,11 @@ function tarjetaCarro(c) {
 }
 
 // ---------- Formulario de carro ----------
+// Lo que trae SIROCO y casi nunca cambia: va aparte para no estorbar
+const MAS_CARRO = [['motor', 'Número de motor'], ['chasis', 'Número de chasis'], ['cilindraje', 'Cilindraje'], ['carroceria', 'Carrocería'], ['puestosReales', 'Puestos reales'],
+  ['ciudadPlaca', 'Ciudad de la placa'], ['servicio', 'Servicio'], ['ciudadTrabajo', 'Ciudad donde trabaja'], ['afiliadora', 'Empresa'], ['afiliacion', 'Fecha de afiliación', 'date'], ['matricula', 'Fecha de matrícula', 'date'],
+  ['docPropietario', 'Documento del propietario'], ['tel2Propietario', 'Otro teléfono del propietario', 'tel'], ['correoPropietario', 'Correo del propietario'], ['dirPropietario', 'Dirección del propietario'],
+  ['locatario', 'Locatario'], ['docLocatario', 'Documento del locatario'], ['telLocatario', 'Teléfono del locatario', 'tel'], ['tel2Locatario', 'Otro teléfono del locatario', 'tel'], ['correoLocatario', 'Correo del locatario'], ['dirLocatario', 'Dirección del locatario']];
 function dlgCarro(c) {
   const nuevo = !c;
   c ??= { tipo: 'Van', vinculacion: D.vinculaciones[0], etiquetas: [] };
@@ -290,9 +296,10 @@ function dlgCarro(c) {
       ${campo('Modelo (año)', entrada('modelo', c.modelo, 'type="number" min="1980" max="2100" inputmode="numeric"'))}
       ${campo('Propietario', entrada('propietario', c.propietario))}
       ${campo('Teléfono del propietario', entrada('telPropietario', c.telPropietario, 'type="tel"'))}
-      ${campo('Conductor', entrada('conductor', c.conductor))}
-      ${campo('Teléfono del conductor', entrada('telConductor', c.telConductor, 'type="tel"'))}
+      ${nuevo ? campo('Conductor', entrada('conductor'), 'El que lo maneja siempre. Los demás se añaden después, en Datos.') + campo('Teléfono del conductor', entrada('telConductor', '', 'type="tel"')) : ''}
     </div>
+    <details class="hechos"><summary>Más datos: motor, chasis, propietario y locatario</summary><div class="dos">
+      ${MAS_CARRO.map(([k, t, tipo]) => campo(t, entrada(k, c[k], tipo ? `type="${tipo}"` : ''))).join('')}</div></details>
     ${campo('Etiquetas', entrada('etiquetas', (c.etiquetas || []).join(', '), 'placeholder="Ej: Colegios, Turismo"'), 'Palabras para agrupar los carros como quiera, separadas por coma.')}
     ${campo('Notas', `<textarea name="notas" rows="3">${esc(c.notas)}</textarea>`)}`,
     v => {
@@ -303,6 +310,7 @@ function dlgCarro(c) {
       if (nuevo) {
         const n = nuevoCarro(v);
         D.carros.push(n);
+        if (v.conductor.trim()) ponerActivo(n, anotarConductor(n, v.conductor, v.telConductor.trim()));
         location.hash = `#/carro/${n.id}/papeles`;
         guardarYMostrar('Carro añadido');
       } else { Object.assign(c, v); guardarYMostrar(); }
@@ -333,7 +341,7 @@ function subPapeles(c) {
   const orden = { mal: 0, pronto: 1, ok: 2 };
   const docs = c.docs.map(d => ({ d, s: estadoDoc(d) })).sort((a, b) => orden[a.s.k] - orden[b.s.k]);
   return `${fuecDelCarro(c)}<h2 class="grupo">Otros papeles</h2><div class="filas">${docs.map(({ d, s }) => `<div class="fila ${s.k}">
-      <div class="texto"><b>${esc(d.nombre)}</b><span class="badge ${s.k}">${s.t}</span>${s.k === 'ok' && d.vence && !d.noVence ? `<small>Avisa desde el ${fmtFecha(sumarDias(d.vence, -diasAviso(d, D.aviso)))}</small>` : ''}${d.nota ? `<small>${esc(d.nota)}</small>` : ''}</div>
+      <div class="texto"><b>${esc(d.nombre)}</b><span class="badge ${s.k}">${s.t}</span>${s.k === 'ok' && d.vence && !d.noVence ? `<small>Avisa desde el ${fmtFecha(sumarDias(d.vence, -diasAviso(d, D.aviso)))}</small>` : ''}${d.numero ? `<small>Nº ${esc(d.numero)}</small>` : ''}${d.nota ? `<small>${esc(d.nota)}</small>` : ''}</div>
       <button class="btn sec" data-acc="doc" data-id="${c.id}" data-d="${d.id}">Cambiar</button></div>`).join('') || '<p class="nada">Sin papeles.</p>'}</div>
     <button class="btn" data-acc="doc" data-id="${c.id}">${icono('mas')} Añadir otro papel</button>`;
 }
@@ -343,14 +351,15 @@ function dlgDoc(c, d) {
   d ??= { nombre: '', vence: '', noVence: false, falta: false, nota: '' };
   dialogo(nuevo ? 'Añadir papel' : esc(d.nombre), `
     ${campo('Nombre del papel', entrada('nombre', d.nombre, 'required placeholder="Ej: SOAT"'))}
-    ${campo('Fecha en que vence', `<input type="date" name="vence" value="${d.vence}">`)}
+    <div class="dos">${campo('Fecha en que vence', `<input type="date" name="vence" value="${d.vence}">`)}
+      ${campo('Número', entrada('numero', d.numero))}</div>
     ${campoAviso(d, `Lo normal (${D.aviso} días antes)`, 'Desde ese día sale en Avisos, y el celular avisa al abrir la app.')}
     ${casilla('todos', false, 'Usar este mismo aviso para este papel en todos los carros')}
     ${casilla('noVence', d.noVence, 'Este papel no vence')}
     ${casilla('falta', d.falta, 'Todavía no lo tenemos (queda como pendiente)')}
     ${campo('Nota', entrada('nota', d.nota, 'placeholder="Ej: lo tiene el propietario"'))}`,
     v => {
-      Object.assign(d, { nombre: v.nombre.trim(), vence: v.vence, noVence: !!v.noVence, falta: !!v.falta, nota: v.nota.trim(), avisa: v.avisa });
+      Object.assign(d, { nombre: v.nombre.trim(), vence: v.vence, numero: v.numero.trim(), noVence: !!v.noVence, falta: !!v.falta, nota: v.nota.trim(), avisa: v.avisa });
       if (nuevo) c.docs.push({ id: uid(), ...d });
       if (v.todos) {
         D.avisosPapel[d.nombre] = d.avisa;
@@ -408,8 +417,11 @@ function subDatos(c) {
   return `<dl class="datos">
       ${dato('Placa', c.placa)}${dato('Número interno', c.interno)}${dato('Tipo', c.tipo)}${dato('Puestos', c.puestos)}
       ${dato('Vinculación', c.vinculacion)}${dato('Marca', c.marca)}${dato('Línea', c.linea)}${dato('Modelo', c.modelo)}${dato('Color', c.color)}
-      ${tel('Propietario', c.propietario, c.telPropietario)}${tel('Conductor', c.conductor, c.telConductor)}
+      ${tel('Propietario', c.propietario, c.telPropietario)}
       ${dato('Etiquetas', (c.etiquetas || []).join(', '))}${dato('Notas', c.notas)}${dato('En la empresa desde', fmtFecha(c.creado))}</dl>
+    ${(xs => xs.length ? `<details class="hechos"><summary>Más datos: motor, chasis, propietario y locatario</summary><dl class="datos">${xs.map(([k, t, tipo]) =>
+      tipo === 'tel' ? tel(t, c[k], c[k]).replace(/<dd>.*? · /, '<dd>') : dato(t, tipo === 'date' ? fmtFecha(c[k], true) : c[k])).join('')}</dl></details>` : '')(MAS_CARRO.filter(([k]) => c[k]))}
+    ${listaConductores(c)}
     <h2 class="grupo">Contratos</h2>
     ${(ks => ks.length ? `<div class="filas">${ks.map(k => `<a class="fila enlace" href="#/contrato/${k.id}"><span class="etq">${esc(k.tipo)}</span>
       <div class="texto"><b>${esc(k.nombre)}</b><span>${rangoTexto(k)}</span></div>${icono('atras')}</a>`).join('')}</div>`
@@ -715,7 +727,7 @@ document.addEventListener('input', e => {
   const k = e.target.dataset.ui;
   if (!k) return;
   ui[k] = e.target.value;
-  if (k === 'buscar') $('#lista').innerHTML = listaCarros(); else render();
+  if (k === 'buscar') $('#lista').innerHTML = listaCarros(); else if (k === 'buscarC') $('#lista').innerHTML = listaPersonas(); else render();
 });
 
 document.addEventListener('change', async e => {

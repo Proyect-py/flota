@@ -102,7 +102,7 @@ function vFuec(id) {
   const c = carro(f.carro), k = contrato(f.contrato), s = estadoFuec(f), pdf = f.tipo === 'pdf', edita = grupo() !== 'trabajador';
   const dato = (t, v) => v ? `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>` : '';
   const u = c && !c.retirado && unidades(c).find(u => u.f === f && u.avisar);
-  const otro = f.conductor && c?.conductor && s.k !== 'sin' && !f.conductor.toLowerCase().includes(c.conductor.trim().toLowerCase());
+  const suyos = c && edita ? conductoresDe(c) : [], otro = f.conductor && suyos.length && s.k !== 'sin' && !suyos.some(x => nombrePlano(f.conductor).includes(nombrePlano(x.nombre)));
   if (f.archivo) despues.push(async () => {
     const b = await Fotos.leer(f.archivo).catch(() => null), a = $('#abrir-fuec');
     if (!b) return $('#archivo-fuec')?.replaceChildren(Object.assign(document.createElement('p'), { className: 'cartel', textContent: 'El archivo no está en este aparato: quedó en el que se usó para guardarlo.' }));
@@ -112,7 +112,7 @@ function vFuec(id) {
   <div class="cabecera-carro">${placa(c?.placa || '?', true)}<div><h1>${esc(k?.nombre || 'FUEC')}</h1><p><span class="badge ${s.k}">${s.t}</span></p></div></div>
   ${u && edita ? `<div class="cartel ojo"><p>Toca sacar otro en SIROCO y guardarlo aquí.</p><div class="botonera sin-margen"><button class="btn" data-acc="guardarFuec" data-carro="${c.id}" data-contrato="${k?.id || ''}">Ya saqué otro</button>
     <button class="btn sec" data-acc="cerrarFuec" data-id="${f.id}">Ya no necesita otro</button></div></div>` : ''}
-  ${otro ? `<p class="cartel ojo">Este FUEC dice ${esc(f.conductor)}, y en Flota el conductor del carro es ${esc(c.conductor)}. Revise cuál es el correcto.</p>` : ''}
+  ${otro ? `<p class="cartel ojo">Este FUEC dice ${esc(f.conductor)}, que en Flota no está entre los conductores de este carro (${esc(suyos.map(x => x.nombre).join(', '))}). Revise cuál es el correcto.</p>` : ''}
   <div id="archivo-fuec">${f.archivo ? `${pdf ? '' : `<div class="visor"><img class="foto-grande" data-foto="${f.archivo}" data-acc="zoom" alt="Foto del FUEC. Toque para acercar"></div><p class="ayuda centro">Toque la foto para acercarla.</p>`}
     <div class="botones-grandes"><a class="btn grande" id="abrir-fuec" target="_blank">${pdf ? 'Abrir el PDF' : 'Abrir la foto'}</a>
     <button class="btn grande sec" data-acc="mandarFuec" data-id="${f.id}">Mandar</button></div>` : '<p class="cartel">Este FUEC no tiene foto ni PDF.</p>'}</div>
@@ -136,7 +136,7 @@ function dlgFuec(f, pre = {}) {
     ${campo('Contrato', opciones('contrato', [['', 'No sé o no está en Flota'], ...D.contratos.filter(k => vigente(k) || k.id === f.contrato).map(k => [k.id, k.nombre])], contratoFuec(f)))}
     <details class="hechos"${nuevo ? '' : ' open'}><summary>Más datos (opcional)</summary>
       ${campo('Número del FUEC', entrada('numero', f.numero, 'inputmode="numeric"'))}
-      ${campo('Conductor', entrada('conductor', f.conductor))}
+      ${campo('Conductor', entrada('conductor', f.conductor))}${sugerirConductor(carro(f.carro))}
       ${campoAviso(f, `Lo normal (${AVISO_FUEC} días antes)`, 'Desde ese día sale en Avisos, y el celular avisa al abrir la app.')}
       ${casilla('todos', false, 'Usar este mismo aviso para todos los FUEC')}
       ${campo('Nota', entrada('nota', f.nota))}</details>`,
@@ -162,7 +162,7 @@ function dlgFuec(f, pre = {}) {
   q('archivo').onchange = e => { if (e.target.files[0]) $('.nombre-archivo', d).textContent = '✓ ' + e.target.files[0].name; };
   q('carro').onchange = () => {
     const c = carro(q('carro').value), ks = c ? contratosFuec(c) : [];
-    q('contrato').value = ks.length === 1 ? ks[0].id : ''; q('conductor').value = c?.conductor || '';
+    q('contrato').value = ks.length === 1 ? ks[0].id : ''; q('conductor').value = c?.conductor || ''; $('.conductores', d).innerHTML = botonesConductor(c);
   };
   d.querySelectorAll('[data-h]').forEach(b => b.onclick = () => {
     const desde = q('desde').value || hoy(), fin = contrato(q('contrato').value)?.hasta;

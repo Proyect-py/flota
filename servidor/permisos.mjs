@@ -1,6 +1,6 @@
 // Quién puede ver y cambiar qué. Todo pasa por aquí, en el servidor: la pantalla solo esconde botones.
 import './comun.js';
-const { TIPOS, CONFIG, DE_CARRO } = globalThis.Comun;
+const { TIPOS, CONFIG, DE_CARRO, carrosDe } = globalThis.Comun;
 
 export class Rechazo extends Error { }
 const no = t => { throw new Rechazo(t); };
@@ -8,7 +8,7 @@ const no = t => { throw new Rechazo(t); };
 // ---------- Forma de los datos ----------
 const ID = /^[a-z0-9]{5,40}$/, FECHA = /^\d{4}-\d\d-\d\d$/, PROHIBIDO = new Set(['__proto__', 'constructor', 'prototype']);
 export const esId = x => typeof x === 'string' && ID.test(x);
-const fechas = new Set(['fecha', 'desde', 'hasta', 'salida', 'regreso', 'vence', 'ultimaFecha', 'creado', 'liquidadoEl']);
+const fechas = new Set(['fecha', 'desde', 'hasta', 'salida', 'regreso', 'vence', 'ultimaFecha', 'creado', 'liquidadoEl', 'licVence', 'licDesde', 'afiliacion', 'matricula']);
 const refs = new Set(['foto', 'archivo', 'carro', 'contrato', 'viaje', 'mant']);
 const numeros = new Set(['monto', 'km', 'galones', 'anticipo', 'cobrado', 'kmSalida', 'kmRegreso', 'puestos', 'tanque', 'rendimientoManual', 'cadaKm', 'cadaMeses', 'ultimoKm', 'min', 'lat', 'lng', 'modelo']);
 const listas = { carros: 'ids', etiquetas: 'textos', vinculaciones: 'textos', plantilla: 'textos', tiposContrato: 'textos', conceptos: 'textos' };
@@ -73,36 +73,39 @@ const VE = {
   contratos: ['nombre', 'tipo', 'desde', 'hasta', 'terminado'],
   viajes: ['carro', 'conductor', 'destino', 'contrato', 'salida', 'regreso', 'kmSalida', 'kmRegreso', 'anticipo', 'estado', 'liquidadoEl'],
   agenda: ['estado', 'que', 'conductor', 'contrato'],
-  personas: ['nombre', 'rol', 'telefono', 'carro'],
+  personas: ['nombre', 'rol', 'telefono', 'licVence', 'licDesde', 'licCat'],
 };
 const nombre = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
-// El carro del conductor lo decide su ficha en "Personas", que solo cambia la familia. Retirado o sin asignar = ninguno.
-export function carroDe(bd, cuenta) {
-  const per = bd.ficha('personas', cuenta.persona), c = per?.j.carro && bd.ficha('carros', per.j.carro);
-  return { per, carro: c && !c.j.retirado ? c : null };
+// Los carros del conductor los decide su ficha en "Personas", que solo cambia la familia, sea el activo o un ocasional.
+// Retirados o sin asignar = ninguno.
+export function carrosDeCuenta(bd, cuenta) {
+  const per = bd.ficha('personas', cuenta.persona);
+  return { per, carros: per ? carrosDe(per.j).map(id => bd.ficha('carros', id)).filter(c => c && !c.j.retirado) : [] };
 }
 
-export function viajeSuyo(v, per, carro) {
-  return !!carro && v?.j.carro === carro.id && (!nombre(v.j.conductor) || nombre(v.j.conductor) === nombre(per.j.nombre));
+// Un viaje sin nombre es del activo: los ocasionales no ven esa plata
+export function viajeSuyo(v, per, carros) {
+  const c = v && carros.find(c => c.id === v.j.carro), de = nombre(v?.j.conductor) || nombre(c?.j.conductor);
+  return !!c && (!de || de === nombre(per.j.nombre));
 }
 
 export function vistaConductor(bd, cuenta) {
-  const { per, carro } = carroDe(bd, cuenta), r = [];
+  const { per, carros } = carrosDeCuenta(bd, cuenta), r = [], suyos = new Set(carros.map(c => c.id)), ids = [...suyos];
   const dar = (f, j) => r.push({ t: f.t, id: f.id, p: f.p, j, o: f.o });
   for (const k of ['empresa', 'aviso', 'conceptos']) { const f = bd.ficha('cfg', k); if (f) dar(f, f.j); }
   if (!per) return r;
-  dar(per, { ...tomar(per.j, VE.personas), rol: 'conductor', carro: carro?.id || '' });
-  if (!carro) return r;
-  dar(carro, { ...tomar(carro.j, VE.carros), retirado: null, vinculacion: '', etiquetas: [] });
-  for (const t of ['docs', 'mant', 'lecturas', 'agenda']) for (const f of bd.fichas(t, carro.id)) dar(f, VE[t] ? tomar(f.j, VE[t]) : f.j);
-  for (const f of bd.fichas('contratos')) if (f.j.carros?.includes(carro.id)) dar(f, { ...tomar(f.j, VE.contratos), carros: [carro.id] });
-  for (const t of ['recorridos', 'fuecs']) for (const f of bd.fichas(t)) if (f.j.carro === carro.id) dar(f, f.j);
+  dar(per, { ...tomar(per.j, VE.personas), rol: 'conductor', carro: ids[0] || '', carros: ids });
+  if (!ids.length) return r;
+  for (const c of carros) dar(c, { ...tomar(c.j, VE.carros), retirado: null, vinculacion: '', etiquetas: [] });
+  for (const t of ['docs', 'mant', 'lecturas', 'agenda']) for (const id of ids) for (const f of bd.fichas(t, id)) dar(f, VE[t] ? tomar(f.j, VE[t]) : f.j);
+  for (const f of bd.fichas('contratos')) { const cs = (f.j.carros || []).filter(id => suyos.has(id)); if (cs.length) dar(f, { ...tomar(f.j, VE.contratos), carros: cs }); }
+  for (const t of ['recorridos', 'fuecs']) for (const f of bd.fichas(t)) if (suyos.has(f.j.carro)) dar(f, f.j);
   for (const f of bd.fichas('bombas')) dar(f, { nombre: f.j.nombre });
   const viajes = new Set();
-  for (const f of bd.fichas('viajes')) if (viajeSuyo(f, per, carro)) { viajes.add(f.id); dar(f, tomar(f.j, VE.viajes)); }
+  for (const f of bd.fichas('viajes')) if (viajeSuyo(f, per, carros)) { viajes.add(f.id); dar(f, tomar(f.j, VE.viajes)); }
   // Sus recibos: los que él subió y los que la oficina anotó con la plata de su viaje
-  for (const f of bd.fichas('recibos', carro.id)) if (f.autor === cuenta.id || (viajes.has(f.j.viaje) && f.j.pago === 'conductor')) dar(f, f.j);
+  for (const id of ids) for (const f of bd.fichas('recibos', id)) if (f.autor === cuenta.id || (viajes.has(f.j.viaje) && f.j.pago === 'conductor')) dar(f, f.j);
   return r;
 }
 
@@ -118,24 +121,24 @@ export const puedeCambiarArchivo = (cuenta, archivo) => !archivo || cuenta.rol =
 const RECIBO = ['fecha', 'concepto', 'monto', 'nota', 'foto', 'pago', 'viaje', 'galones', 'lleno', 'km', 'mant'];
 // `fila` es lo que hay guardado (o nada) y `j` como quedaría. Devuelve lo que de verdad se guarda.
 export function revisarConductor(bd, cuenta, { t, id, p, borrar, fila, j }) {
-  const { per, carro } = carroDe(bd, cuenta);
-  if (!carro) no('Todavía no tiene un carro asignado');
+  const { per, carros } = carrosDeCuenta(bd, cuenta), suyo = id => carros.some(c => c.id === id);
+  if (!carros.length) no('Todavía no tiene un carro asignado');
   if (borrar) no('Solo la familia puede borrar');
-  if (!['recibos', 'lecturas'].includes(t) || p !== carro.id || (fila && fila.p !== carro.id)) no('Eso solo lo cambia la familia');
+  if (!['recibos', 'lecturas'].includes(t) || !suyo(p) || (fila && !suyo(fila.p))) no('Eso solo lo cambia la familia');
   if (t === 'lecturas') {
     if (fila) no('Ese kilometraje ya está anotado');
     if (!FECHA.test(j.fecha || '') || !(j.km > 0)) no('Falta el kilometraje o la fecha');
     return tomar(j, ['fecha', 'km', 'nota']);
   }
   if (fila && fila.autor !== cuenta.id) no('Ese recibo lo anotó la oficina');
-  const abierto = v => viajeSuyo(v, per, carro) && v.j.estado !== 'liquidado';
+  const abierto = v => viajeSuyo(v, per, carros) && v.j.estado !== 'liquidado';
   if (fila?.j.viaje && !abierto(bd.ficha('viajes', fila.j.viaje))) no('Ese viaje ya está liquidado');
   const r = tomar(j, RECIBO);
   if (!FECHA.test(r.fecha || '') || !(r.monto > 0) || typeof r.concepto !== 'string') no('Falta el valor o la fecha del recibo');
-  if (r.viaje && !abierto(bd.ficha('viajes', r.viaje))) no('Ese viaje no es suyo o ya está liquidado');
+  if (r.viaje && (!abierto(bd.ficha('viajes', r.viaje)) || bd.ficha('viajes', r.viaje).j.carro !== p)) no('Ese viaje no es suyo o ya está liquidado');
   if (r.pago === 'conductor' && !r.viaje) no('Falta decir de qué viaje es');
   if (r.pago?.startsWith('bomba:') && !bd.ficha('bombas', r.pago.slice(6))) no('Esa bomba no existe');
-  if (r.mant && bd.ficha('mant', r.mant)?.p !== carro.id) no('Ese mantenimiento no es de su carro');
+  if (r.mant && bd.ficha('mant', r.mant)?.p !== p) no('Ese mantenimiento no es de su carro');
   if (r.foto) { const a = bd.archivo(r.foto); if (a && a.autor !== cuenta.id && r.foto !== fila?.j.foto) no('Esa foto no es suya'); }
   return r;
 }

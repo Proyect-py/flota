@@ -176,12 +176,13 @@ function dlgRecorrido(r, contratoId = '') {
   r ??= { contrato: contratoId, carro: '', conductor: '', horario: '', nota: '', paradas: [], linea: [], km: 0, min: 0 };
   const opciones = (items, valor, vacio) => `<option value="">${vacio}</option>` +
     items.map(([id, t]) => `<option value="${id}"${id === valor ? ' selected' : ''}>${esc(t)}</option>`).join('');
-  dialogo(nuevo ? 'Nuevo recorrido' : 'Editar recorrido', `
+  const dlg = dialogo(nuevo ? 'Nuevo recorrido' : 'Editar recorrido', `
     ${campo('Nombre *', entrada('nombre', r.nombre, 'required placeholder="Ej: Ruta Suba – mañana"'))}
     ${campo('Contrato', `<select name="contrato">${opciones(D.contratos.filter(k => vigente(k) || k.id === r.contrato).map(k => [k.id, k.nombre]), r.contrato, 'Ninguno')}</select>`)}
     <div class="dos">
       ${campo('Carro', `<select name="carro">${opciones(activos().map(c => [c.id, `${c.placa} · ${c.tipo}`]), r.carro, 'Sin asignar')}</select>`)}
-      ${campo('Conductor', entrada('conductor', r.conductor), 'Vacío = el conductor del carro.')}</div>
+      ${campo('Conductor', entrada('conductor', r.conductor), 'Vacío = el conductor activo del carro.')}</div>
+    ${sugerirConductor(carro(r.carro))}
     ${campo('Días y horario', entrada('horario', r.horario, 'placeholder="Ej: Lunes a viernes, 6:00 a. m."'))}
     ${campo('Nota', `<textarea name="nota" rows="2">${esc(r.nota)}</textarea>`)}`,
     v => {
@@ -192,6 +193,7 @@ function dlgRecorrido(r, contratoId = '') {
       location.hash = `#/recorrido/${r.id}/editar`;
       guardarYMostrar('Ahora ponga las paradas en el mapa');
     }, { guardar: nuevo ? 'Seguir al mapa' : 'Guardar' });
+  $('[name=carro]', dlg).onchange = e => { $('.conductores', dlg).innerHTML = botonesConductor(carro(e.target.value)); };
 }
 
 // ---------- Botones ----------

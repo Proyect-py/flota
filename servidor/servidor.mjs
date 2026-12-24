@@ -6,7 +6,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { abrirBase, huella, azar, nuevoId } from './base.mjs';
 import { cifrar, comprobar, claveFloja, celularLimpio, Limite } from './contrasenas.mjs';
-import { puedeLeerArchivo, puedeCambiarArchivo, esId, carroDe } from './permisos.mjs';
+import { puedeLeerArchivo, puedeCambiarArchivo, esId, carrosDeCuenta } from './permisos.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url)), APP = path.dirname(AQUI);
 const DIA = 864e5, SESION = 180 * DIA, MIN = 6e4;
@@ -28,10 +28,10 @@ function archivosApp() {
   for (const f of fs.readdirSync(APP)) if (/^[a-z0-9-]+\.(js|css|svg|png|woff2)$/i.test(f) || f === 'manifest.json') meter('/' + f, path.join(APP, f));
   const bajar = d => { for (const f of fs.readdirSync(path.join(APP, d), { withFileTypes: true })) if (!f.name.startsWith('.')) f.isDirectory() ? bajar(d + '/' + f.name) : TIPOS[path.extname(f.name)] && meter(`/${d}/${f.name}`, path.join(APP, d, f.name)); };
   if (fs.existsSync(path.join(APP, 'vendor'))) bajar('vendor');
-  for (const f of ['comun.js', 'nube.js', 'nube.css']) meter('/nube/' + f, path.join(AQUI, f));
+  for (const f of ['comun.js', 'siroco.js', 'nube.js', 'nube.css']) meter('/nube/' + f, path.join(AQUI, f));
   const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8')
     .replace('</head>', '  <meta name="robots" content="noindex">\n  <link rel="stylesheet" href="nube/nube.css">\n</head>')
-    .replace('</body>', '  <script src="nube/comun.js"></script>\n  <script src="nube/nube.js"></script>\n</body>')
+    .replace('</body>', '  <script src="nube/comun.js"></script>\n  <script src="nube/siroco.js"></script>\n  <script src="nube/nube.js"></script>\n</body>')
     // Cada archivo lleva su propia marca: ningún celular mezcla unos viejos con otros nuevos
     .replace(/(src|href)="([^"#:?]+)(?:\?[^"]*)?"/g, (todo, a, x) => m.has('/' + x) && !x.endsWith('manifest.json') ? `${a}="${x}?v=${huella(m.get('/' + x).datos).slice(0, 10)}"` : todo);
   m.set('/', { datos: Buffer.from(html), tipo: TIPOS['.html'], texto: true });
@@ -223,7 +223,7 @@ export function crearServidor({ carpeta, avisar = console.log }) {
     'GET /api/cuentas': (req, res) => {
       const c = sesion(req, res); familia(c);
       return {
-        cuentas: q('SELECT * FROM cuentas ORDER BY rol DESC, creada').all().map(x => ({ ...publica(x), activa: !!x.activa, creada: x.creada, vista: x.vista, placa: x.rol === 'conductor' ? carroDe(bd, x).carro?.j.placa || '' : undefined })),
+        cuentas: q('SELECT * FROM cuentas ORDER BY rol DESC, creada').all().map(x => ({ ...publica(x), activa: !!x.activa, creada: x.creada, vista: x.vista, placa: x.rol === 'conductor' ? carrosDeCuenta(bd, x).carros.map(c => c.j.placa).join(', ') : undefined })),
         registro: Object.fromEntries(q("SELECT * FROM enlaces WHERE tipo <> 'dueño'").all().map(e => [e.tipo, { abierto: !!e.abierto, ...(c.admin && { token: e.token }) }])),
         ...(c.admin && { copia: +ajuste('copia') || 0 }),
       };

@@ -43,3 +43,12 @@ test('traer una copia: suma lo nuevo, no repite y arregla las referencias', () =
   assert.equal(n.recibos, 2);
   const antes = JSON.stringify(D); juntar(D, otro, inicial()); assert.equal(JSON.stringify(D), antes, 'traerla dos veces no cambia nada');
 });
+test('traer conductores: suma carros a quien ya está, no quita el activo y pone al día papeles y licencias', () => {
+  const D = datos(); D.carros[0].conductor = 'Ana Ruiz'; D.personas = [{ id: 'pers1', nombre: 'Ana Ruiz', rol: 'conductor', telefono: '', carro: 'carro1' }, { id: 'pers2', nombre: 'Luis Paz', rol: 'conductor', telefono: '', carro: '', carros: [], licVence: '2026-01-01' }];
+  const c = (id, placa, vence) => ({ id, placa, retirado: null, conductor: 'Luis Paz', docs: [{ id: 'd' + id, nombre: 'SOAT', vence, numero: 'n' + id }], recibos: [] });
+  const otro = { ...inicial(), carros: [c('otro1', 'AAA111', '2028-01-01'), c('otro2', 'BBB 222', '2028-01-01')], personas: [{ id: 'px001', nombre: 'ANA RUIZ', rol: 'conductor', telefono: '300', carros: ['otro2'] }, { id: 'px002', nombre: 'Luis Paz', rol: 'conductor', carros: ['otro1', 'otro2'], licVence: '2029-01-01' }, { id: 'px003', nombre: 'Eva Sol', rol: 'conductor', carros: ['otro1'] }] };
+  const { n } = juntar(D, otro, inicial()), [ana, luis, eva] = D.personas; assert.equal(D.personas.length, 3); assert.equal(n.personas, 1);
+  assert.deepEqual(ana.carros, ['carro1', 'otro2']); assert.equal(ana.telefono, '300'); assert.deepEqual(luis.carros, ['carro1', 'otro2']); assert.equal(luis.licVence, '2029-01-01'); assert.deepEqual([eva.carros, eva.carro], [['carro1'], 'carro1']);
+  assert.equal(D.carros[0].conductor, 'Ana Ruiz'); assert.deepEqual([D.carros[0].docs[0].vence, D.carros[0].docs[0].numero], ['2028-01-01', 'notro1']);
+  const antes = JSON.stringify(D); juntar(D, otro, inicial()); assert.equal(JSON.stringify(D), antes);
+});

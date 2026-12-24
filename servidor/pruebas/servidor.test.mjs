@@ -139,6 +139,22 @@ test('CONDUCTOR: no ve ni cambia nada de otro carro, aunque lo pida directo', as
     await asignar(c1, 'carro1'); await mama.mandar({ t: 'carros', id: 'carro1', c: { retirado: { a: null, n: { fecha: '2026-12-22', motivo: 'Otro', detalle: '', notas: [] } } } }); assert.deepEqual((await c1.mandar()).cosas.filter(c => c.t === 'carros'), []);
   });
 });
+test('CONDUCTOR en varios carros: activo en uno y ocasional en otro', async () => {
+  const f = c => S.bd.ficha('personas', c.cuenta.persona).j, poner = (c, ids) => mama.mandar({ t: 'personas', id: c.cuenta.persona, c: { carros: { a: f(c).carros, n: ids } } });
+  await mama.mandar(carro('carro3', 'DDD 444'), carro('carro4', 'EEE 555'), carro('carro5', 'FFF 666'), rec('re3aa', 'carro3'), { t: 'carros', id: 'carro3', c: { conductor: { n: 'Carlos Uno' } } }, { t: 'carros', id: 'carro4', c: { conductor: { n: 'Diego Dos' } } },
+    { t: 'viajes', id: 'vsinn', n: { carro: 'carro4', conductor: '', destino: 'Honda', salida: '2026-12-20', anticipo: 4, estado: 'abierto' } }, { t: 'viajes', id: 'vdiez', n: { carro: 'carro4', conductor: 'Diego Dos', destino: 'Girardot', salida: '2026-12-20', anticipo: 5, estado: 'abierto' } }, { t: 'viajes', id: 'vcarl', n: { carro: 'carro4', conductor: 'Carlos Uno', destino: 'Neiva', salida: '2026-12-20', anticipo: 6, estado: 'abierto' } },
+    { t: 'contratos', id: 'cont3', n: { nombre: 'Tres', desde: '', hasta: '', carros: ['carro3', 'carro4', 'carro5'] } });
+  assert.deepEqual((await poner(c1, ['carro3', 'carro4'])).rechazos, []); await poner(c2, ['carro4']);
+  const v = await c1.mandar(), de = t => v.cosas.filter(c => c.t === t);
+  assert.deepEqual(de('carros').map(c => c.id).sort(), ['carro3', 'carro4']); assert.deepEqual(de('viajes').map(c => c.id), ['vcarl'], 'ni el de Diego ni el que no dice de quién'); assert.deepEqual(de('contratos').find(c => c.id === 'cont3').j.carros, ['carro3', 'carro4']); assert.deepEqual(de('personas').map(c => c.id), [c1.cuenta.persona]); assert.ok(!JSON.stringify(v).includes('FFF 666'));
+  assert.equal(v.cosas.some(c => c.id === 'suyo1'), false, 'del carro que ya no maneja, nada');
+  let r = await c1.mandar(rec('en3aa', 'carro3'), rec('en4aa', 'carro4', { pago: 'conductor', viaje: 'vcarl' }), rec('en5aa', 'carro5'), rec('cruza', 'carro3', { pago: 'conductor', viaje: 'vcarl' })); assert.deepEqual(r.rechazos.map(x => x.id), ['en5aa', 'cruza']);
+  assert.deepEqual((await c1.mandar({ t: 'recibos', id: 'en3aa', p: 'carro4', c: {} })).rechazos, [], 'puede pasar un recibo suyo entre sus carros'); assert.equal((await c1.mandar({ t: 'recibos', id: 'en3aa', p: 'carro5', c: {} })).rechazos.length, 1);
+  assert.equal((await c1.mandar({ t: 'personas', id: c1.cuenta.persona, c: { carros: { a: ['carro3', 'carro4'], n: ['carro5'] } } })).rechazos.length, 1);
+  assert.equal((await mama.pedir('GET', '/api/cuentas')).j.cuentas.find(c => c.id === c1.cuenta.id).placa, 'DDD 444, EEE 555');
+  await mama.mandar({ t: 'personas', id: c1.cuenta.persona, c: { carro: { a: f(c1).carro, n: 'carro5' } } }); assert.ok(!JSON.stringify(await c1.mandar()).includes('FFF 666'), 'si hay lista, el campo de antes no da acceso');
+  await poner(c1, ['carro4']); assert.deepEqual((await c1.mandar()).cosas.filter(c => c.t === 'carros').map(c => c.id), ['carro4']); await poner(c1, []); assert.deepEqual((await c1.mandar()).cosas.filter(c => c.t === 'carros'), []);
+});
 test('clave nueva por link: la familia ayuda, una sola vez, y saca los demás aparatos', async () => {
   assert.equal((await papa.api('cuentas', { id: mama.cuenta.id, accion: 'nueva-clave' })).s, 403, 'a quien administra no');
   const { token } = (await papa.api('cuentas', { id: c2.cuenta.id, accion: 'nueva-clave' })).j, n = new Celular();

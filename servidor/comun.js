@@ -123,10 +123,13 @@ globalThis.Comun = (() => {
     return { fin, cambio };
   }
 
+  // Los carros que maneja una persona. `carro` es de antes, cuando cada una tenía uno solo; si ya hay lista, manda la lista
+  const carrosDe = p => Array.isArray(p?.carros) ? p.carros : p?.carro ? [p.carro] : [];
+
   // ---------- Traer lo que alguien tenía guardado en su celular, sin repetir lo que ya está ----------
   const plano = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9ÁÉÍÓÚÑ]/g, '');
   function juntar(D, copia, inicial) {
-    const n = { carros: 0, recibos: 0, papeles: 0, contratos: 0, viajes: 0, fuecs: 0, dias: 0 }, ids = {}, fotos = new Set();
+    const n = { carros: 0, personas: 0, recibos: 0, papeles: 0, contratos: 0, viajes: 0, fuecs: 0, dias: 0 }, ids = {}, fotos = new Set();
     copia = structuredClone(copia);
     const idDe = x => ids[x] || x || '';
     const vacio = x => x === '' || x == null || (Array.isArray(x) && !x.length);
@@ -177,7 +180,8 @@ globalThis.Comun = (() => {
       }
       for (const d of c.docs) {
         const o = y.docs.find(o => o.id === d.id || plano(o.nombre) === plano(d.nombre));
-        if (!o) { y.docs.push(d); n.papeles++; } else if (d.vence && !o.noVence && d.vence > (o.vence || '')) { Object.assign(o, { vence: d.vence, falta: false }); n.papeles++; }
+        if (!o) { y.docs.push(d); n.papeles++; } else if (d.vence && !o.noVence && d.vence > (o.vence || '')) { Object.assign(o, { vence: d.vence, falta: false, ...(d.numero || o.numero ? { numero: d.numero || '' } : {}) }); n.papeles++; }
+        else if (d.numero && !o.numero && (o.vence || '') === (d.vence || '')) o.numero = d.numero;
       }
       sumar(y.lecturas, c.lecturas, l => l.fecha + l.km);
       sumar(y.pendientes, c.pendientes, p => plano(p.texto) + (p.fecha || ''));
@@ -186,7 +190,12 @@ globalThis.Comun = (() => {
     }
     for (const c of copia.carros || []) if (!ids[c.id]) { c.recibos.forEach(r => { arreglar(r); n.recibos++; if (r.foto) fotos.add(r.foto); }); D.carros.push(c); n.carros++; }
     D.contratos.forEach(k => k.carros = [...new Set(k.carros.map(idDe))]);
-    unir('personas', (o, x) => plano(o.nombre) === plano(x.nombre) && o.rol === x.rol, x => { x.carro = idDe(x.carro); }, (o, x) => rellenar(o, { telefono: x.telefono, carro: idDe(x.carro) }));
+    unir('personas', (o, x) => plano(o.nombre) === plano(x.nombre) && o.rol === x.rol, x => { n.personas++; const cs = [...new Set(carrosDe(x).map(idDe))]; Object.assign(x, { carros: cs, carro: cs[0] || '' }); }, (o, x) => {
+      const antes = carrosDe(o), cs = [...new Set([...antes, ...carrosDe(x).map(idDe)])];
+      if (cs.length > antes.length) Object.assign(o, { carros: cs, carro: cs[0] });
+      if ((x.licVence || '') > (o.licVence || '')) { for (const k of ['licVence', 'licDesde', 'licCat']) if (x[k]) o[k] = x[k]; }
+      rellenar(o, x, ['id', 'rol', 'nombre', 'carro', 'carros']);
+    });
     unir('recorridos', (o, x) => plano(o.nombre) === plano(x.nombre), x => { x.carro = idDe(x.carro); x.contrato = idDe(x.contrato); });
     unir('fuecs', (o, x) => o.carro === idDe(x.carro) && o.desde === x.desde && o.hasta === x.hasta && (o.contrato || '') === idDe(x.contrato),
       x => { n.fuecs++; x.carro = idDe(x.carro); x.contrato = idDe(x.contrato); if (x.archivo) fotos.add(x.archivo); });
@@ -198,5 +207,5 @@ globalThis.Comun = (() => {
     return { n, fotos };
   }
 
-  return { CONFIG, DE_CARRO, LISTAS, TIPOS, igual, clave, aplanar, armar, mezclar, diferencias, acusar, ponerAlDia, juntar };
+  return { CONFIG, DE_CARRO, LISTAS, TIPOS, carrosDe, igual, clave, aplanar, armar, mezclar, diferencias, acusar, ponerAlDia, juntar };
 })();
