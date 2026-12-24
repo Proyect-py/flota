@@ -30,7 +30,7 @@ cuidar() {
     espera=$((espera * 2)); [ $espera -gt 60 ] && espera=60
   done
 }
-correr_red() { exec "$CASA/tailscaled" --tun=userspace-networking --statedir="$CASA/tailscale" --socket="$ENCHUFE"; }
+correr_red() { exec "$CASA/tailscaled" --tun=userspace-networking --statedir="$CASA/tailscale-datos" --socket="$ENCHUFE"; }
 correr_flota() { cd "$PROG" && exec node servidor/flota.mjs iniciar; }
 
 arrancar() {
