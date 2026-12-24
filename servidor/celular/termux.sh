@@ -12,7 +12,8 @@ ENCHUFE=$CASA/tailscaled.sock
 mal() { echo "ERROR: $*" >&2; exit 1; }
 mkdir -p "$CASA"; chmod 700 "$CASA"
 
-ts() { "$CASA/tailscale" --socket="$ENCHUFE" "$@"; }
+# PATH=/nada: Android mata a Tailscale si revisa si un programa se puede ejecutar; así no encuentra ninguno que revisar
+ts() { PATH=/nada "$CASA/tailscale" --socket="$ENCHUFE" "$@"; }
 url() { cat "$CASA/url" 2>/dev/null; }
 flota() { (cd "$PROG" && FLOTA_URL=$(url) exec node servidor/flota.mjs "$@"); }
 vivo() { [ -s "$CASA/$1.pid" ] && kill -0 "$(cat "$CASA/$1.pid")" 2>/dev/null; }
@@ -30,7 +31,7 @@ cuidar() {
     espera=$((espera * 2)); [ $espera -gt 60 ] && espera=60
   done
 }
-correr_red() { exec "$CASA/tailscaled" --tun=userspace-networking --statedir="$CASA/tailscale-datos" --socket="$ENCHUFE"; }
+correr_red() { PATH=/nada exec "$CASA/tailscaled" --tun=userspace-networking --statedir="$CASA/tailscale-datos" --socket="$ENCHUFE"; }
 correr_flota() { cd "$PROG" && exec node servidor/flota.mjs iniciar; }
 
 arrancar() {
