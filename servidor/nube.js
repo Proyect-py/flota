@@ -84,7 +84,7 @@
     cuenta = c; alEnviar = null;
     if (/^#\/(unirse|clave)\//.test(location.hash)) history.replaceState(null, '', '#/');
     ponerPerfil(); falta = !cursor.epoca;
-    if (falta) { pantalla = () => '<p class="nada">Trayendo los datos…</p>'; render(); } else pantalla = null;
+    if (falta) { pantalla = () => '<p class="nada">Trayendo los datos…</p>'; render(); } else { pantalla = null; render(); } // ya tenía todo guardado: se muestra de una vez
     await sincronizar();
     navigator.storage?.persist?.().catch(() => { });
   }
