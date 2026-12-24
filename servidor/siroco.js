@@ -95,7 +95,8 @@
     const utf = new TextDecoder().decode(b), inicio = utf.slice(0, 3000).trimStart();
     if (inicio.startsWith('<') || /<t(able|r)\b/i.test(inicio)) return leerSiroco(/charset=["']?utf-8/i.test(inicio) ? utf : new TextDecoder('windows-1252').decode(b));
     let copia; try { copia = JSON.parse(utf); } catch { throw new Error('Ese archivo no es de Flota ni de SIROCO'); }
-    if (copia.app !== 'flota' || !Array.isArray(copia.datos?.carros)) throw new Error('Ese archivo no es una copia de Flota');
+    // 'flota-2' trae gastos que no se suman: una Flota de antes los sumaría, y por eso no lo acepta
+    if (!['flota', 'flota-2'].includes(copia.app) || !Array.isArray(copia.datos?.carros)) throw new Error('Ese archivo no es una copia de Flota');
     return { datos: copia.datos, fotos: copia.fotos || {}, dudas: Array.isArray(copia.dudas) ? copia.dudas.map(String) : [] };
   };
 })();

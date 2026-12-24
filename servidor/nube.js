@@ -341,7 +341,7 @@
 
   // ---------- Traer archivos ----------
   // Uno por uno: los recibos de un año con sus fotos no caben juntos en la memoria de un celular
-  const PARTES = [['carros', 'carro'], ['personas', 'persona'], ['recibos', 'recibo'], ['papeles', 'papel', 'papeles'], ['contratos', 'contrato'], ['viajes', 'viaje'], ['fuecs', 'FUEC', 'FUEC'], ['dias', 'día del calendario', 'días del calendario']];
+  const PARTES = [['carros', 'carro'], ['personas', 'persona'], ['recibos', 'recibo'], ['marcas', 'gasto marcado para revisar', 'gastos marcados para revisar'], ['papeles', 'papel', 'papeles'], ['contratos', 'contrato'], ['viajes', 'viaje'], ['fuecs', 'FUEC', 'FUEC'], ['dias', 'día del calendario', 'días del calendario']];
   const foto_ = async url => (await fetch(url)).blob();
   let trayendo = false;
   document.addEventListener('change', async e => {

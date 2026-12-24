@@ -92,6 +92,13 @@ conductores", tal como se descarga. Lo lee `siroco.js` en el aparato de quien lo
 al traerlo otra vez pone al día lo que vence después y no repite. Si un carro trae un solo conductor, ese es el activo;
 si trae varios, se elige en Carros > Personas. Lo dudoso sale en una lista al terminar.
 
+## Gastos por revisar
+
+Un gasto puede traer marca: amarillo (`ojo`: raro, pero se suma), rojo (`ojo` y `fuera`: no se suma hasta que alguien lo
+acepte) o de kilometraje (`ojo` y `ojoDe: 'km'`). Se resuelven en Cuentas > "por revisar", o tocando el gasto. Al resolverla,
+`ojo` queda vacío. Un archivo de Excel que se traiga otra vez solo marca lo que sigue igual y nadie ha revisado; no repite ni
+devuelve lo que se borró.
+
 ## Cómo se guarda
 
 - Cada carro, recibo, papel, día… es una ficha. El celular manda solo los campos que cambió, y si dos

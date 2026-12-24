@@ -5,7 +5,8 @@
 Object.assign(ui, { cMes: hoy().slice(0, 7), cModo: 'mes', cCarro: '', cuadro: null, gMes: hoy().slice(0, 7), gModo: 'mes', gForma: 'concepto', abiertos: new Set() });
 
 const sum = xs => xs.reduce((s, x) => s + (x || 0), 0);
-const suma = rs => sum(rs.map(r => r.monto));
+// Lo marcado `fuera` está anotado pero no se suma hasta que alguien lo acepte
+const suma = rs => sum(rs.map(r => r.fuera ? 0 : r.monto));
 const columna = k => D.conceptos.includes(k) ? k : (D.conceptos.includes('Varios') ? 'Varios' : D.conceptos.at(-1));
 const conceptosCon = k => !k || D.conceptos.includes(k) ? D.conceptos : [...D.conceptos, k];
 const nombrePago = r => r.pago?.startsWith('bomba:') ? (D.bombas.find(b => 'bomba:' + b.id === r.pago)?.nombre || 'Bomba')
@@ -27,6 +28,50 @@ function descargarCsv(filas, nombre) {
   const celda = x => `"${(typeof x === 'string' ? x.replace(/^(?=[=+\-@])/, "'") : String(x)).replace(/"/g, '""')}"`;
   descargar('\ufeff' + filas.map(f => f.map(celda).join(';')).join('\r\n'), `${nombre.toLowerCase().replace(/\s+/g, '-')}.csv`, 'text/csv');
   avisar('✓ Descargado: se abre con Excel');
+}
+
+// ---------- Marcas: lo raro (amarillo) y lo que no se suma (rojo) ----------
+// r.ojo dice qué le pasa; al resolverlo queda '' y no se vuelve a marcar. r.ojoDe = 'km': la duda es solo del kilometraje.
+const marca = r => !r.ojo ? '' : r.fuera ? 'fuera' : r.ojoDe === 'km' ? 'km' : 'raro';
+const MARCAS = {
+  fuera: ['!', 'No se está sumando', 'Alguien tiene que decir si va o no. Mientras tanto no entra en los totales.'],
+  raro: ['?', 'Raro, pero sí se suma', 'Ya está en los totales. Mire si está bien o corríjalo.'],
+  km: ['?', 'Kilometraje que no cuadra', 'La plata está bien; lo que no cuadra es el kilometraje, y no se usó.'],
+};
+const signo = k => k ? `<span class="signo ${k}" aria-hidden="true">${MARCAS[k][0]}</span>` : '';
+const porRevisar = cs => cs.flatMap(c => c.recibos.filter(marca).map(r => ({ c, r })));
+const cuantasMarcas = rs => ['fuera', 'raro', 'km'].map(k => [k, rs.filter(r => marca(r) === k).length]).filter(([, n]) => n);
+// Los kilometrajes salen aparte: no cambian ninguna cuenta
+const faltanRevisar = () => porRevisar(D.carros).filter(x => marca(x.r) !== 'km').length + D.carros.filter(c => c.ojo && !c.retirado).length;
+const listo = (r, x = {}) => Object.assign(r, { ojo: '' }, x);
+
+function vRevisar() {
+  const todos = porRevisar(D.carros), dudas = D.carros.filter(c => c.ojo && !c.retirado);
+  const fila = ({ c, r }) => `<button type="button" class="gasto ${marca(r)}" data-acc="verRecibo" data-id="${c.id}" data-r="${r.id}">${signo(marca(r))}
+    <span class="que"><b>${esc(c.placa)} · ${fmtFecha(r.fecha)}</b><small>${juntar([esc(r.concepto), esc(r.nota)])}</small></span><b class="valor">${pesos(r.monto)}</b></button>`;
+  const boton = (k, t, accion, texto, sec = true) => `<button class="btn chico${sec ? ' sec' : ''}" data-acc="marcas" data-k="${k}" data-t="${esc(t)}" data-que="${accion}">${texto}</button>`;
+  return `<a class="volver" href="#/cuentas/cuadro">${icono('atras')} Cuadro de cuentas</a>
+  <h1>Por revisar <small>${faltanRevisar()}</small></h1>
+  ${todos.length + dudas.length ? '<p class="ayuda">Toque cada uno para verlo, corregirlo o decir que está bien.</p>' : `<div class="vacio">${icono('check')}<h2>Todo está revisado</h2></div>`}
+  ${['fuera', 'raro', 'km'].map(k => {
+    const xs = todos.filter(x => marca(x.r) === k), g = new Map();
+    xs.forEach(x => g.set(x.r.ojo, [...(g.get(x.r.ojo) || []), x]));
+    return xs.length ? `<h2 class="grupo">${signo(k)} ${MARCAS[k][1]} <small>${xs.length}${k === 'km' ? '' : ' · ' + pesos(sum(xs.map(x => x.r.monto)))}</small></h2><p class="ayuda">${MARCAS[k][2]}</p>
+    ${[...g].map(([t, l]) => `<details class="carpeta" data-grupo="ojo:${esc(t)}"${l.length < 4 || ui.abiertos.has('ojo:' + t) ? ' open' : ''}><summary>${icono('atras')}<span class="que"><b>${esc(t)}</b><small>${plural(l.length, 'gasto')}</small></span></summary>
+      <div class="gastos">${l.sort((a, b) => a.c.placa.localeCompare(b.c.placa) || a.r.fecha.localeCompare(b.r.fecha)).map(fila).join('')}</div>
+      ${l.length > 1 ? `<div class="botonera">${k === 'fuera' ? boton(k, t, 'sumar', 'Sumarlos todos', false) + boton(k, t, 'descartar', 'Descartarlos todos') : boton(k, t, 'bien', 'Todos están bien')}</div>` : ''}</details>`).join('')}` : '';
+  }).join('')}
+  ${dudas.length ? `<h2 class="grupo">${signo('raro')} Carros con algo por aclarar <small>${dudas.length}</small></h2>${dudas.map(c => ojoCarro(c, true)).join('')}` : ''}`;
+}
+const ojoCarro = (c, conPlaca) => c.ojo && puede('liquidar') ? `<div class="cartel ojo"><p>${conPlaca ? `<a href="#/carro/${c.id}/recibos">${esc(c.placa)}</a>: ` : ''}${esc(c.ojo)}</p><button class="btn sec chico" data-acc="carroBien" data-id="${c.id}">Ya está aclarado</button></div>` : '';
+const leyenda = rs => (ks => ks.length ? `<p class="leyenda">${ks.map(([k]) => `<span>${signo(k)} ${MARCAS[k][1]}</span>`).join('')}</p>` : '')(cuantasMarcas(rs));
+
+// Un valor muy distinto de lo que ese carro suele gastar: casi siempre es un número de más o de menos
+function fueraDeLoNormal(c, concepto, monto, menos) {
+  const xs = c.recibos.filter(r => r !== menos && r.concepto === concepto && !r.fuera && r.monto).map(r => r.monto).sort((a, b) => a - b);
+  if (xs.length < 5) return 0;
+  const medio = xs[Math.floor(xs.length / 2)], comb = concepto === 'Combustible';
+  return monto > 3 * (comb ? medio : xs[xs.length - 1]) || (comb && monto < medio / 10) ? medio : 0;
 }
 
 // ---------- Recibos ----------
@@ -54,12 +99,15 @@ function dlgRecibo(c, r, pre = {}) {
     <div class="solo comb mant">${campo('Kilometraje del tablero', entrada('km', r.km ? miles(r.km) : '', 'inputmode="numeric" placeholder="Ej: 85.300"'), 'Sirve para calcular cuánto rinde y cuándo toca cada mantenimiento.')}</div>
     ${campo('¿Quién pagó?', opciones('pago', pagos, r.pago))}
     ${viajes.length ? campo('¿Es de un viaje?', opciones('viaje', [['', 'No'], ...viajes.map(v => [v.id, `Viaje a ${v.destino} (${fmtFecha(v.salida)})`])], r.viaje)) : ''}
-    ${campo('Nota', entrada('nota', r.nota))}`,
+    ${campo('Nota', entrada('nota', r.nota))}
+    ${r.fuera ? casilla('sumar', !!r.ojo, 'Sumarlo en las cuentas') : r.ojo ? casilla('revisado', true, 'Ya está revisado: quitar la marca') : ''}`,
     async v => {
       const monto = entero(v.monto);
       if (!monto) return avisar('Escriba el valor'), false;
       if (v.pago === 'conductor' && !v.viaje) return avisar('Elija de qué viaje es, o ponga que pagó la empresa'), false;
       const destino = carro(v.carro) || c, movido = destino !== c;
+      const suele = (nuevo || monto !== r.monto) && fueraDeLoNormal(c, v.concepto, monto, r);
+      if (suele && !await confirmar(`¿Son ${pesos(monto)}? En este carro, ${esc(v.concepto.toLowerCase())} suele ser de unos ${pesos(suele)}.`, 'Sí, está bien')) return false;
       if (movido && v.viaje && D.viajes.find(x => x.id === v.viaje)?.carro !== destino.id) return avisar('El viaje es de este carro: ponga "No" en viaje antes de pasar el recibo a otro carro'), false;
       if (v.archivo?.size) {
         const clave = r.foto || uid();
@@ -71,6 +119,7 @@ function dlgRecibo(c, r, pre = {}) {
         fecha: v.fecha, concepto: v.concepto, monto, nota: v.nota.trim(), pago: v.pago, viaje: v.viaje || '',
         galones: comb ? numero(v.galones) : 0, lleno: comb && !!v.lleno, km: comb || mant ? entero(v.km) : 0, mant: mant && !movido ? v.mant : '',
       });
+      if (v.sumar) listo(r, { fuera: false }); else if (v.revisado) listo(r);
       const m = c.mant.find(x => x.id === r.mant);
       if (m && (!m.ultimaFecha || r.fecha >= m.ultimaFecha)) Object.assign(m, { ultimaFecha: r.fecha, ultimoKm: r.km || m.ultimoKm });
       if (nuevo) c.recibos.push({ id: uid(), ...r });
@@ -93,7 +142,10 @@ function dlgRecibo(c, r, pre = {}) {
 function dlgVerRecibo(c, r) {
   const v = D.viajes.find(x => x.id === r.viaje), cerrado = liquidado(r);
   const linea = (t, x) => x ? `<div><dt>${t}</dt><dd>${x}</dd></div>` : '';
-  dialogo(`${pesos(r.monto)} · ${esc(r.concepto)}`, `
+  const k = marca(r), boton = (que, t, sec) => `<button type="button" class="btn chico${sec ? ' sec' : ''}" data-acc="marca" data-id="${c.id}" data-r="${r.id}" data-que="${que}">${t}</button>`;
+  const cartel = !k && !r.fuera ? '' : `<div class="cartel marca ${k || 'sin'}"><p>${signo(k)} ${k ? MARCAS[k][1] : 'Descartado: no se suma'}</p>${k ? `<p class="porque">${esc(r.ojo)}</p>` : ''}
+    ${cerrado || !puede('liquidar') ? '' : `<div class="botonera">${r.fuera ? boton('sumar', 'Sumarlo') + (k ? boton('corregir', 'Corregir', 1) + boton('descartar', 'Descartar', 1) : '') : boton('bien', 'Está bien así') + boton('corregir', 'Corregir', 1)}</div>`}</div>`;
+  dialogo(`${pesos(r.monto)} · ${esc(r.concepto)}`, `${cartel}
     ${r.foto ? `<div class="visor"><img class="foto-grande" data-foto="${r.foto}" data-acc="zoom" alt="Foto del recibo. Toque para acercar"></div><p class="ayuda centro">Toque la foto para acercarla.</p>`
       : `<p class="cartel sin-recibo">${delExcel(r) ? 'Viene del Excel de la empresa, sin foto del recibo.' : 'Este gasto no tiene foto del recibo.'}</p>`}
     <dl class="datos">${linea('Carro', esc(c.placa))}${linea('Fecha', fmtFecha(r.fecha))}${linea('Pagó', esc(nombrePago(r)))}
@@ -122,10 +174,12 @@ const juntar = xs => xs.filter(Boolean).join(' · ');
 // Dentro de un grupo de concepto sobra repetir el concepto (el título es la fecha), y dentro de un viaje, el viaje
 function filaGasto(c, r, conFecha, enViaje) {
   const v = !enViaje && D.viajes.find(x => x.id === r.viaje);
-  return `<button type="button" class="gasto" data-acc="verRecibo" data-id="${c.id}" data-r="${r.id}">${mini(r)}
+  const k = marca(r);
+  return `<button type="button" class="gasto ${k || (r.fuera ? 'sin' : '')}" data-acc="verRecibo" data-id="${c.id}" data-r="${r.id}">${mini(r)}
     <span class="que"><b>${conFecha ? fmtFecha(r.fecha) : esc(r.concepto)}</b>
       <small>${juntar([!conFecha && fmtFecha(r.fecha), conFecha && columna(r.concepto) !== r.concepto && esc(r.concepto), esc(nombrePago(r)), v && 'Viaje a ' + esc(v.destino)])}</small>
-      ${r.galones || r.km || r.nota ? `<small>${juntar([r.galones && decimal(r.galones) + ' gal' + (r.lleno ? ' (lleno)' : ''), r.km && miles(r.km) + ' km', esc(r.nota)])}</small>` : ''}</span>
+      ${r.galones || r.km || r.nota ? `<small>${juntar([r.galones && decimal(r.galones) + ' gal' + (r.lleno ? ' (lleno)' : ''), r.km && miles(r.km) + ' km', esc(r.nota)])}</small>` : ''}
+      ${k || r.fuera ? `<small class="estado">${signo(k)} ${k ? MARCAS[k][1] : 'Descartado: no se suma'}</small>` : ''}</span>
     <b class="valor">${pesos(r.monto)}</b></button>`;
 }
 // Sin carro (viajes), cada recibo busca el suyo
@@ -148,20 +202,23 @@ function carpetas(rs) {
 function carpeta(c, { k, xs, nombre }, sola) {
   const clave = `${ui.gForma}:${k}`;
   return `<details class="carpeta" data-grupo="${esc(clave)}"${sola || ui.abiertos.has(clave) ? ' open' : ''}>
-    <summary>${icono('atras')}<span class="que"><b>${esc(nombre)}</b><small>${plural(xs.length, 'gasto')}</small></span><b class="valor">${pesos(suma(xs))}</b></summary>
+    <summary>${icono('atras')}<span class="que"><b>${esc(nombre)} ${cuantasMarcas(xs).map(([k]) => signo(k)).join('')}</b><small>${plural(xs.length, 'gasto')}</small></span><b class="valor">${pesos(suma(xs))}</b></summary>
     ${listaGastos(c, xs, ui.gForma === 'concepto')}</details>`;
 }
 
 function subRecibos(c) {
   const todo = ui.gModo === 'todo', rs = gastosVistos(c), nombre = nombreMes(ui.gMes).toLowerCase(), sinFoto = rs.filter(r => !r.foto && !delExcel(r)).length;
   const ultimo = c.recibos.map(r => r.fecha.slice(0, 7)).filter(m => m < ui.gMes).sort().at(-1), gs = carpetas(rs);
+  const dudas = porRevisar([c]), afuera = sum(rs.filter(r => r.fuera && r.ojo).map(r => r.monto));
   const chips = (acc, valor, xs) => xs.map(([k, t]) => `<button class="chip" data-acc="${acc}" data-v="${k}" aria-pressed="${valor === k}">${t}</button>`).join('');
   return `<div class="barra">
       ${todo ? '<h2>Todos los meses</h2>' : `<div class="mes"><button class="btn sec" data-acc="gMes" data-n="-1" aria-label="Mes anterior">${icono('atras')}</button><h2>${nombreMes(ui.gMes)}</h2>
         <button class="btn sec voltear" data-acc="gMes" data-n="1" aria-label="Mes siguiente">${icono('atras')}</button></div>`}
       <div class="chips">${chips('gModo', ui.gModo, [['mes', 'Un mes'], ['todo', 'Todos los meses']])}</div></div>
+    ${ojoCarro(c)}
+    ${dudas.length && puede('liquidar') ? `<details class="carpeta" data-grupo="ojo-carro"${ui.abiertos.has('ojo-carro') ? ' open' : ''}><summary>${icono('atras')}<span class="que"><b>${cuantasMarcas(dudas.map(x => x.r)).map(([k]) => signo(k)).join('')} Por revisar en este carro</b><small>${plural(dudas.length, 'gasto')}, de todos los meses</small></span></summary>${listaGastos(c, dudas.map(x => x.r).sort(masNuevo), true)}</details>` : ''}
     <div class="totales"><div><span>${todo ? 'Total de todos los gastos' : `Gastos de ${nombre}`}</span><b>${pesos(suma(rs))}</b>
-      <small>${plural(rs.length, 'gasto')}${sinFoto ? ` · ${sinFoto} sin foto del recibo` : ''}${todo ? '' : ` · Todos los meses suman ${pesos(suma(c.recibos))}`}</small></div></div>
+      <small>${plural(rs.length, 'gasto')}${sinFoto ? ` · ${sinFoto} sin foto del recibo` : ''}${afuera ? ` · Sin sumar: ${pesos(afuera)}` : ''}${todo ? '' : ` · Todos los meses suman ${pesos(suma(c.recibos))}`}</small></div></div>
     <div class="botonera tope"><button class="btn grande" data-acc="recibo" data-id="${c.id}">${icono('camara')} Añadir gasto o recibo</button></div>
     ${rs.length ? `<div class="chips formas" role="group" aria-label="Organizar los recibos por">${chips('gForma', ui.gForma, FORMAS)}</div>
       ${ui.gForma === 'fecha' && !todo ? listaGastos(c, rs) : gs.map(g => carpeta(c, g, gs.length === 1)).join('')}
@@ -173,6 +230,7 @@ function subRecibos(c) {
 // ---------- Pantalla Cuentas ----------
 function vCuentas(sub) {
   const pest = [['cuadro', 'Cuadro', ' de gastos'], ['viajes', 'Viajes', ' y liquidaciones'], ['bombas', 'Bombas', ' de combustible']].filter(([k]) => k !== 'cuadro' || puede('cuadro'));
+  if (sub === 'revisar' && puede('cuadro')) return vRevisar();
   if (!pest.some(([k]) => k === sub)) sub = pest[0][0];
   return `<h1 class="sobra">Cuentas</h1>
   <nav class="pestanas tres" aria-label="Secciones de cuentas">${pest.map(([k, t, resto]) => `<a href="#/cuentas/${k}"${k === sub ? ' aria-current="page"' : ''}><span>${t}<span class="solo-pc">${resto}</span></span></a>`).join('')}</nav>
@@ -198,25 +256,30 @@ function subCuadro() {
   const datos = filas.map(f => {
     const rs = f.c.recibos.filter(r => r.fecha >= f.desde && r.fecha <= f.hasta);
     const vals = D.conceptos.map(k => suma(rs.filter(r => columna(r.concepto) === k)));
-    return { ...f, vals, total: sum(vals), km: kmEntre(f.c, f.desde, f.hasta) };
+    const marcas = D.conceptos.map(k => cuantasMarcas(rs.filter(r => columna(r.concepto) === k)).map(([m]) => m));
+    return { ...f, rs, marcas, vals, total: sum(vals), km: kmEntre(f.c, f.desde, f.hasta) };
   });
   ui.cuadro = { titulo, datos };
   const totCol = D.conceptos.map((_, i) => sum(datos.map(d => d.vals[i])));
   const total = sum(datos.map(d => d.total)), km = sum(datos.map(d => d.km));
   const n = v => v ? miles(v) : '<span class="cero">–</span>';
   const porKm = (t, k) => k && t ? miles(t / k) : '<span class="cero">–</span>';
+  const celda = (d, v, i, j) => { const m = d.marcas[j].filter(k => k !== 'km'); return `<td class="${m[0] || ''}"><button data-acc="celda" data-i="${i}" data-j="${j}"${m.length ? ` class="con" title="${m.map(k => MARCAS[k][1]).join('. ')}"` : ''}><span class="signos">${m.map(signo).join('')}</span>${n(v)}</button></td>`; };
+  const celdaKm = (d, i) => { const hay = d.rs.some(r => marca(r) === 'km'), t = d.km ? miles(d.km) : '<span class="cero">–</span>'; return `<td>${hay ? `<button class="con" data-acc="celdaKm" data-i="${i}" title="${MARCAS.km[1]}"><span class="signos">${signo('km')}</span>${t}</button>` : t}</td>`; };
   return `<div class="barra">
       <div class="mes"><button class="btn sec" data-acc="cMes" data-n="-1" aria-label="Anterior">${icono('atras')}</button><h2>${titulo}</h2>
         <button class="btn sec voltear" data-acc="cMes" data-n="1" aria-label="Siguiente">${icono('atras')}</button></div>
       <div class="chips">${modos.map(([k, t]) => `<button class="chip" data-acc="cModo" data-v="${k}" aria-pressed="${ui.cModo === k}">${t}</button>`).join('')}</div></div>
     ${ui.cModo === 'carro' ? `<label class="sel-contrato">Carro <select data-ui="cCarro">${conCuentas.map(c =>
       `<option value="${c.id}"${c === (carro(ui.cCarro) || conCuentas[0]) ? ' selected' : ''}>${esc(c.placa)}${c.retirado ? ' (retirado)' : ''}</option>`).join('')}</select></label>` : ''}
+    ${(n => n ? `<a class="tira pronto siempre" href="#/cuentas/revisar">${icono('avisos')}<b>${plural(n, 'cosa')} por revisar</b><span>Ver</span>${icono('atras')}</a>` : '')(faltanRevisar())}
     <p class="ayuda">Valores en pesos. Toque una casilla para ver sus recibos o añadir uno, o ${{ mes: 'la placa para ver las cuentas de ese carro', anio: 'la placa para ver ese carro mes a mes', carro: 'el mes para ver sus cuentas completas' }[ui.cModo]}.</p>
+    ${leyenda(datos.flatMap(d => d.rs))}
     <div class="tabla cuadro" tabindex="0" aria-label="Cuadro de gastos"><table>
       <thead><tr><th class="esquina">${ui.cModo === 'carro' ? 'Mes' : 'Carro'}</th><th class="tot solo-cel">Total</th>${D.conceptos.map(k => `<th>${esc(k)}</th>`).join('')}
         <th class="tot solo-pc">Total</th><th>Km</th><th>Gasto por km</th></tr></thead>
-      <tbody>${datos.map((d, i) => `<tr><th scope="row"><a href="#/carro/${d.c.id}/recibos" data-acc="cuentasCarro" data-i="${i}">${d.etq}</a></th><td class="tot solo-cel">${n(d.total)}</td>${d.vals.map((v, j) => `<td><button data-acc="celda" data-i="${i}" data-j="${j}">${n(v)}</button></td>`).join('')}
-        <td class="tot solo-pc">${n(d.total)}</td><td>${d.km ? miles(d.km) : '<span class="cero">–</span>'}</td><td>${porKm(d.total, d.km)}</td></tr>`).join('')}</tbody>
+      <tbody>${datos.map((d, i) => `<tr><th scope="row"><a href="#/carro/${d.c.id}/recibos" data-acc="cuentasCarro" data-i="${i}">${d.etq}</a>${ui.cModo !== 'carro' && d.c.ojo ? signo('raro') : ''}</th><td class="tot solo-cel">${n(d.total)}</td>${d.vals.map((v, j) => celda(d, v, i, j)).join('')}
+        <td class="tot solo-pc">${n(d.total)}</td>${celdaKm(d, i)}<td>${porKm(d.total, d.km)}</td></tr>`).join('')}</tbody>
       <tfoot><tr><th scope="row">Total</th><td class="tot solo-cel">${n(total)}</td>${totCol.map(v => `<td>${n(v)}</td>`).join('')}<td class="tot solo-pc">${n(total)}</td>
         <td>${km ? miles(km) : '<span class="cero">–</span>'}</td><td>${porKm(total, km)}</td></tr></tfoot></table></div>
     <div class="botonera"><button class="btn sec" data-acc="csv">Descargar para Excel</button></div>`;
@@ -225,13 +288,13 @@ function subCuadro() {
 function dlgCelda(d, k) {
   const rs = d.c.recibos.filter(r => r.fecha >= d.desde && r.fecha <= d.hasta && columna(r.concepto) === k).sort(masNuevo);
   const fecha = hoy() >= d.desde && hoy() <= d.hasta ? hoy() : d.desde;
-  dialogo(`${placa(d.c.placa)} ${esc(k)}`, rs.length ? `${listaGastos(d.c, rs, true)}<p class="grande">Total: <b>${pesos(suma(rs))}</b></p>` : '<p class="nada">No hay gastos en esta casilla.</p>', null,
+  dialogo(`${placa(d.c.placa)} ${esc(k)}`, rs.length ? `${listaGastos(d.c, rs, true)}<p class="grande">Total: <b>${pesos(suma(rs))}</b>${(x => x ? `<br><small>Sin sumar: ${pesos(x)}</small>` : '')(sum(rs.filter(r => r.fuera && r.ojo).map(r => r.monto)))}</p>` : '<p class="nada">No hay gastos en esta casilla.</p>', null,
     { botones: [{ texto: `${icono('mas')} Añadir gasto`, clase: '', accion: () => dlgRecibo(d.c, null, { concepto: k, fecha }) }] });
 }
 
 // ---------- Bombas ----------
 function saldoBomba(b) {
-  const cargos = D.carros.flatMap(c => c.recibos.filter(r => r.pago === 'bomba:' + b.id).map(r => ({ ...r, c })));
+  const cargos = D.carros.flatMap(c => c.recibos.filter(r => r.pago === 'bomba:' + b.id && !r.fuera).map(r => ({ ...r, c })));
   const saldo = sum(b.abonos.map(a => a.valor)) - suma(cargos);
   const porDia = suma(cargos.filter(r => r.fecha > sumarDias(hoy(), -30))) / 30;
   return { cargos, saldo, porDia, dias: porDia > 0 ? Math.max(0, saldo) / porDia : null };
@@ -481,11 +544,24 @@ Object.assign(ACC, {
   gVer: ({ m }) => { ui.gMes = m; render(); },
   csvCarro: ({ id }) => {
     const c = carro(id), rs = gastosVistos(c).reverse(), coma = n => n ? String(n).replace('.', ',') : '';
-    descargarCsv([['Fecha', 'Carro', 'Concepto', 'Valor', 'Quién pagó', 'Viaje', 'Galones', 'Kilometraje', 'Nota'],
-      ...rs.map(r => [r.fecha, c.placa, r.concepto, r.monto, nombrePago(r), D.viajes.find(v => v.id === r.viaje)?.destino || '', coma(r.galones), r.km || '', r.nota || '']),
-      ['Total', '', '', suma(rs), '', '', '', '', '']], `gastos-${c.placa}-${ui.gModo === 'todo' ? 'todos' : ui.gMes}`);
+    descargarCsv([['Fecha', 'Carro', 'Concepto', 'Valor', 'Quién pagó', 'Viaje', 'Galones', 'Kilometraje', 'Nota', 'Sin sumar', 'Por revisar'],
+      ...rs.map(r => [r.fecha, c.placa, r.concepto, r.fuera ? '' : r.monto, nombrePago(r), D.viajes.find(v => v.id === r.viaje)?.destino || '', coma(r.galones), r.km || '', r.nota || '', r.fuera ? r.monto : '', r.ojo || '']),
+      ['Total', '', '', suma(rs), '', '', '', '', '', '', '']], `gastos-${c.placa}-${ui.gModo === 'todo' ? 'todos' : ui.gMes}`);
   },
   celda: ({ i, j }) => dlgCelda(ui.cuadro.datos[i], D.conceptos[j]),
+  celdaKm: ({ i }) => { const d = ui.cuadro.datos[i]; dialogo(`${placa(d.c.placa)} Kilometraje`, `<p>${MARCAS.km[2]}</p>${listaGastos(d.c, d.rs.filter(r => marca(r) === 'km').sort(masNuevo), true)}`); },
+  marca: ({ id, r: k, que }) => {
+    const c = carro(id), r = c.recibos.find(x => x.id === k);
+    if (que === 'corregir') { document.querySelectorAll('dialog[open]').forEach(d => d.close()); return dlgRecibo(c, r); }
+    listo(r, que === 'sumar' ? { fuera: false } : {});
+    guardarYMostrar({ sumar: 'Ya se suma', descartar: 'Descartado: no se suma', bien: 'Marca quitada' }[que]);
+  },
+  marcas: async ({ k, t, que }) => {
+    const rs = porRevisar(D.carros).map(x => x.r).filter(r => marca(r) === k && r.ojo === t), cuales = `los ${plural(rs.length, 'gasto')} (${pesos(sum(rs.map(r => r.monto)))})`;
+    if (!await confirmar({ sumar: `¿Sumar ${cuales} en las cuentas?`, descartar: `¿Descartar ${cuales}? Quedan anotados, sin sumarse.`, bien: `¿Están bien ${cuales}? Se les quita la marca.` }[que], { sumar: 'Sí, sumarlos', descartar: 'Sí, descartarlos', bien: 'Sí, están bien' }[que])) return;
+    rs.forEach(r => listo(r, que === 'sumar' ? { fuera: false } : {})); guardarYMostrar();
+  },
+  carroBien: ({ id }) => { carro(id).ojo = ''; guardarYMostrar('Aclarado'); },
   csv: () => {
     const { titulo, datos } = ui.cuadro, cols = D.conceptos, limpio = s => s.replace(/<[^>]+>/g, '');
     const filas = [['', ...cols, 'Total', 'Km', 'Gasto por km'],

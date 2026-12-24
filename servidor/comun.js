@@ -129,7 +129,7 @@ globalThis.Comun = (() => {
   // ---------- Traer lo que alguien tenía guardado en su celular, sin repetir lo que ya está ----------
   const plano = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9ÁÉÍÓÚÑ]/g, '');
   function juntar(D, copia, inicial) {
-    const n = { carros: 0, personas: 0, recibos: 0, papeles: 0, contratos: 0, viajes: 0, fuecs: 0, dias: 0 }, ids = {}, fotos = new Set();
+    const n = { carros: 0, personas: 0, recibos: 0, marcas: 0, papeles: 0, contratos: 0, viajes: 0, fuecs: 0, dias: 0 }, ids = {}, fotos = new Set();
     copia = structuredClone(copia);
     const idDe = x => ids[x] || x || '';
     const vacio = x => x === '' || x == null || (Array.isArray(x) && !x.length);
@@ -171,6 +171,19 @@ globalThis.Comun = (() => {
     };
     const huellaRecibo = r => [r.fecha, r.concepto, r.monto, r.galones || 0, r.km || 0, r.nota || '', r.pago || 'empresa', r.viaje || ''].join('|');
     for (const c of copia.carros || []) for (const k of DE_CARRO) c[k] ??= [];
+    // Lo que vino de un Excel se puede volver a traer con marcas de "por revisar". Solo se marca lo que sigue igual y nadie ha revisado.
+    // Lo que ya no está no vuelve: alguien lo borró. Y si lo pasaron a otro carro, allá se queda.
+    const donde = new Map(D.carros.flatMap(o => o.recibos.map(r => [r.id, { o, r }])));
+    const delExcel = o => o.recibos.filter(r => r.origen === 'excel'), marcados = new Set(D.carros.filter(o => delExcel(o).some(r => r.ojo !== undefined))); // antes de marcar nada
+    const sinRevisados = (y, xs) => {
+      const excel = delExcel(y), conMarcas = marcados.has(y);
+      return xs.filter(x => {
+        const ya = x.id && donde.get(x.id);
+        if (!ya) return x.origen !== 'excel' || !excel.length || (x.fuera && !conMarcas);
+        if (x.ojo && ya.r.ojo === undefined && ['monto', 'fecha', 'concepto'].every(k => ya.r[k] === x[k])) { for (const k of ['ojo', 'ojoDe', 'fuera']) if (x[k] !== undefined) ya.r[k] = x[k]; n.marcas++; }
+        return ya.o === y;
+      });
+    };
     for (const [y, c] of hallados) {
       for (const m of c.mant) {
         const o = y.mant.find(o => o.id === m.id || plano(o.nombre) === plano(m.nombre));
@@ -185,8 +198,9 @@ globalThis.Comun = (() => {
       }
       sumar(y.lecturas, c.lecturas, l => l.fecha + l.km);
       sumar(y.pendientes, c.pendientes, p => plano(p.texto) + (p.fecha || ''));
-      sumar(y.recibos, c.recibos.map(arreglar), huellaRecibo, r => { n.recibos++; if (r.foto) fotos.add(r.foto); });
-      rellenar(y, c, [...DE_CARRO, 'retirado']);
+      sumar(y.recibos, sinRevisados(y, c.recibos).map(arreglar), huellaRecibo, r => { n.recibos++; if (r.foto) fotos.add(r.foto); });
+      rellenar(y, c, [...DE_CARRO, 'retirado', 'ojo']);
+      if (c.ojo && y.ojo === undefined) { y.ojo = c.ojo; n.marcas++; }
     }
     for (const c of copia.carros || []) if (!ids[c.id]) { c.recibos.forEach(r => { arreglar(r); n.recibos++; if (r.foto) fotos.add(r.foto); }); D.carros.push(c); n.carros++; }
     D.contratos.forEach(k => k.carros = [...new Set(k.carros.map(idDe))]);

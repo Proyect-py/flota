@@ -326,7 +326,7 @@ function vCarro(id, sub = 'papeles') {
   const malos = c.docs.filter(d => estadoDoc(d).k !== 'ok').length;
   const mecanica = c.mant.filter(m => ['mal', 'pronto'].includes(estadoMant(c, m).k)).length, nivel = nivelCombustible(c);
   const pestanas = [['papeles', 'Papeles', malos], ['mecanica', 'Mecánica', mecanica], ['combustible', 'Combustible', nivel && nivel.pct < .25 ? 1 : 0],
-    ['recibos', 'Gastos', 0], ['pendientes', 'Pendientes', pend], ['datos', 'Datos', 0]];
+    ['recibos', 'Gastos', puede('liquidar') ? porRevisar([c]).filter(x => marca(x.r) !== 'km').length + !!c.ojo : 0], ['pendientes', 'Pendientes', pend], ['datos', 'Datos', 0]];
   const cuerpo = { papeles: subPapeles, mecanica: subMecanica, combustible: subCombustible, pendientes: subPendientes, recibos: subRecibos, datos: subDatos }[sub] || subPapeles;
   return `<a class="volver" href="${grupo() === 'trabajador' ? '#/inicio' : c.retirado ? '#/historial' : '#/carros'}">${icono('atras')} ${grupo() === 'trabajador' ? 'Inicio' : c.retirado ? 'Historial' : 'Todos los carros'}</a>
   ${c.retirado ? `<div class="aviso-retirado">Este carro fue retirado el ${fmtFecha(c.retirado.fecha)} (${esc(c.retirado.motivo)}).</div>` : ''}

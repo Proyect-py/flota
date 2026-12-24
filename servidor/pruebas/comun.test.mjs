@@ -52,3 +52,15 @@ test('traer conductores: suma carros a quien ya está, no quita el activo y pone
   assert.equal(D.carros[0].conductor, 'Ana Ruiz'); assert.deepEqual([D.carros[0].docs[0].vence, D.carros[0].docs[0].numero], ['2028-01-01', 'notro1']);
   const antes = JSON.stringify(D); juntar(D, otro, inicial()); assert.equal(JSON.stringify(D), antes);
 });
+
+test('traer otra vez los gastos del Excel solo pone marcas en lo que nadie ha tocado', () => {
+  const g = (id, monto, x = {}) => ({ id, fecha: '2026-01-05', concepto: 'Peajes', monto, nota: '', origen: 'excel', ...x }), carros = xs => ({ ...inicial(), carros: xs.map(([id, placa, recibos, x]) => ({ id, placa, retirado: null, docs: [], recibos, pendientes: [], lecturas: [], mant: [], ...x })) });
+  const D = carros([['carro1', 'AAA 111', [g('gast1', 100), g('gast2', 999), g('gast5', 500, { ojo: '' })]], ['carro2', 'BBB 222', [g('gast3', 300)]]]); // el 2 lo corrigieron, el 3 lo pasaron de carro, el 4 lo borraron, el 5 ya lo revisaron
+  D.carros[0].recibos.push({ id: 'mano1', fecha: '2026-01-06', concepto: 'Peajes', monto: 7 });
+  const otro = carros([['excel1', 'AAA111', [g('gast1', 100, { ojo: 'raro' }), g('gast2', 200, { ojo: 'raro' }), g('gast3', 300, { ojo: 'raro' }), g('gast4', 400, { ojo: 'raro' }), g('gast5', 500, { ojo: 'raro' })], { ojo: 'duda' }], ['excel2', 'BBB222', [g('gast6', 600), g('gast7', 700, { ojo: 'no está', fuera: true })]]]);
+  const { n } = juntar(D, otro, inicial()), [a, b] = D.carros;
+  assert.deepEqual(a.recibos.map(r => [r.id, r.monto, r.ojo]), [['gast1', 100, 'raro'], ['gast2', 999, undefined], ['gast5', 500, ''], ['mano1', 7, undefined]]);
+  assert.deepEqual(b.recibos.map(r => [r.id, r.ojo, r.fuera]), [['gast3', 'raro', undefined], ['gast7', 'no está', true]]); assert.equal(a.ojo, 'duda'); assert.equal(n.marcas, 3); assert.equal(n.recibos, 1);
+  a.recibos[0].ojo = ''; a.ojo = ''; b.recibos.pop(); const antes = JSON.stringify(D); juntar(D, otro, inicial()); assert.equal(JSON.stringify(D), antes, 'lo revisado y lo borrado no vuelve');
+  const nueva = inicial(); juntar(nueva, otro, inicial()); assert.equal(nueva.carros[1].recibos.length, 2, 'sin nada cargado, entra todo');
+});

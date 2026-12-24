@@ -38,7 +38,7 @@ function normalizar() {
 
 // ---------- Kilometraje ----------
 // Cada lectura del tablero y cada recibo con km es un punto (fecha, km)
-const puntosKm = c => [...c.lecturas, ...c.recibos.filter(r => r.km)].map(p => ({ fecha: p.fecha, km: +p.km }))
+const puntosKm = c => [...c.lecturas, ...c.recibos.filter(r => r.km && !r.fuera)].map(p => ({ fecha: p.fecha, km: +p.km }))
   .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.km - b.km);
 const kmActual = c => Math.max(0, ...puntosKm(c).map(p => p.km));
 
@@ -78,7 +78,7 @@ function estadoMant(c, m) {
 }
 
 // ---------- Combustible ----------
-const tanqueos = c => c.recibos.filter(r => r.concepto === 'Combustible' && r.galones > 0)
+const tanqueos = c => c.recibos.filter(r => r.concepto === 'Combustible' && r.galones > 0 && !r.fuera)
   .sort((a, b) => (a.km || 0) - (b.km || 0) || a.fecha.localeCompare(b.fecha));
 
 // Rendimiento real: km entre el primer y el último tanqueo a tanque lleno ÷ galones echados entre ellos
