@@ -3,8 +3,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { revisar, revisarConductor, vistaConductor, Rechazo } from './permisos.mjs';
-const { mezclar, igual, TIPOS } = globalThis.Comun;
+import '../fuec-numero.js';
+import { revisar, revisarConductor, revisarFuec, vistaConductor, esId, Rechazo } from './permisos.mjs';
+const { mezclar, igual, TIPOS } = globalThis.Comun, { prefijo, siguiente, armar, cuatro } = globalThis.NumeroFuec;
 
 const ESQUEMA = `
 CREATE TABLE IF NOT EXISTS ajustes (k TEXT PRIMARY KEY, v TEXT NOT NULL);
@@ -75,6 +76,7 @@ export function abrirBase(carpeta) {
       try {
         if (op.x) {
           if (cuenta.rol !== 'familia') revisarConductor(bd, cuenta, { t, id, p: fila?.p || '', borrar: true, fila, j: {} });
+          if (fila && t === 'fuecs') revisarFuec(bd, { id, borrar: true, fila });
           if (fila) escribir(cuenta, t, id, fila.p, fila.j, fila, 1);
           continue;
         }
@@ -96,6 +98,7 @@ export function abrirBase(carpeta) {
           const limpio = revisarConductor(bd, cuenta, { t, id, p, fila, j });
           j = fila ? { ...fila.j, ...limpio } : limpio;
         }
+        if (t === 'fuecs') revisarFuec(bd, { id, fila, j });
         if (fila && fila.p === p && igual(fila.j, j)) continue;
         escribir(cuenta, t, id, p, j, cruda || null);
         // Un recibo de mantenimiento del conductor pone al día ese mantenimiento, igual que cuando lo anota la familia
@@ -107,6 +110,29 @@ export function abrirBase(carpeta) {
       }
     }
     return { rechazos, choques };
+  });
+
+  // ---------- FUEC: el número lo pone siempre el servidor, de a uno, para que dos celulares no saquen el mismo ----------
+  // Cuentan también los borrados y los anulados
+  bd.fuecsTodos = () => q("SELECT id, j FROM cosas WHERE t IN ('fuecs','fuecsViejos')").all().map(f => ({ ...JSON.parse(f.j), id: f.id }));
+  bd.expedirFuec = (cuenta, { id, j }) => tx(() => {
+    if (cuenta.rol !== 'familia') throw new Rechazo('Eso solo lo puede hacer la familia');
+    const mal = t => { throw new Rechazo(t); };
+    if (!esId(id) || !j?.hecho || typeof j.hecho !== 'object') mal('Los datos no tienen la forma esperada');
+    // Si la señal se cayó antes de la respuesta, al repetir el pedido sale el mismo número y no otro
+    const ya = leer(q("SELECT * FROM cosas WHERE t = 'fuecs' AND id = ?").get(id));
+    if (ya) return ya.j.hecho && !ya.borrado ? { j: ya.j, repetido: true } : mal('Los datos no tienen la forma esperada');
+    const e = bd.ficha('cfg', 'fuecEmpresa')?.j.valor, k = bd.ficha('contratos', j.contrato), c = bd.ficha('carros', j.carro), hoy = Date.now();
+    if (!e?.razon || !e.territorial || !e.resolucion || !e.anio) mal('Faltan los datos de la empresa para el FUEC');
+    if (!k) mal('Ese contrato ya no existe'); if (!c || c.j.retirado) mal('Ese carro ya no está activo');
+    if (!k.j.fuec?.numero || cuatro(k.j.fuec.numero) !== cuatro(j.hecho.numContrato)) mal('Cambió el número del contrato. Revise y vuelva a intentar');
+    if (![-1, 0, 1].some(d => new Date(hoy + d * DIA).toISOString().slice(0, 10) === j.creado)) mal('Revise la fecha del celular: está mal puesta');
+    if (!(j.desde && j.hasta) || j.hasta < j.desde || k.j.terminado || (k.j.desde && j.desde < k.j.desde) || (k.j.hasta && j.hasta > k.j.hasta)) mal('Las fechas se salen del contrato');
+    const pre = prefijo(e, k.j.fuec.numero, j.creado.slice(0, 4)), n = siguiente(pre, k.id, k.j.fuec.ultimo, bd.fuecsTodos());
+    const bueno = revisar('fuecs', id, '', { ...j, numero: armar(pre, n), anulado: null, hecho: { ...j.hecho, n } });
+    revisarFuec(bd, { id, fila: null, j: bueno });
+    escribir(cuenta, 'fuecs', id, '', bueno, null);
+    return { j: bueno };
   });
 
   // Lo que le falta a un celular. A la familia, lo que cambió desde su última vez; al conductor, siempre su parte completa.
@@ -155,8 +181,9 @@ export function abrirBase(carpeta) {
       viejas.forEach(f => fs.rmSync(path.join(dir, f)));
     }
     q('DELETE FROM historial WHERE cuando < ?').run(ya - 365 * DIA);
-    const usados = new Set();
-    for (const { j } of q("SELECT j FROM cosas WHERE t IN ('recibos','fuecs','fuecsViejos') AND (borrado = 0 OR cuando > ?)").all(ya - 90 * DIA)) { const x = JSON.parse(j); usados.add(x.foto).add(x.archivo); }
+    const usados = new Set(), logos = e => usados.add(e?.logo?.clave).add(e?.logoMin?.clave);
+    logos(bd.ficha('cfg', 'fuecEmpresa')?.j.valor);
+    for (const { j } of q("SELECT j FROM cosas WHERE t IN ('recibos','fuecs','fuecsViejos') AND (borrado = 0 OR cuando > ?)").all(ya - 90 * DIA)) { const x = JSON.parse(j); usados.add(x.foto).add(x.archivo).add(x.firmado); logos(x.hecho); }
     for (const a of q('SELECT * FROM archivos WHERE cuando < ?').all(ya - 90 * DIA)) if (!usados.has(a.clave)) q('DELETE FROM archivos WHERE clave = ?').run(a.clave);
     // Contenido que ya no usa ninguna clave: se borra a los 90 días
     const vivos = new Set(q('SELECT hash FROM archivos').all().map(a => a.hash)), raiz = path.join(carpeta, 'archivos');

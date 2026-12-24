@@ -197,6 +197,13 @@
   guardar = () => { if (!cuenta) return; normalizar(); localStorage.setItem('flota-letra', D.letra); persistir(); programar(); };
   cargar = () => { };
 
+  // El número de cada FUEC lo da el servidor: primero le llega lo que falte por mandar (el contrato, los datos de la empresa)
+  pedirNumeroFuec = async f => {
+    await sincronizar(); if (andando) await andando;
+    const { id, ...j } = f, r = await api('POST', 'fuec', { id, j });
+    return { ...r, f: { ...r.j, id } };
+  };
+
   // ---------- Fotos y PDF ----------
   const fotosVistas = new Map(); // las que ya se comprobaron hace poco
   const foto = k => pedir('fotos', 'readonly', s => s.get(k)).catch(() => null);

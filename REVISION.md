@@ -97,20 +97,33 @@ aparte cada recibo y lo comparan con lo que muestra la pantalla: por carro y mes
 saldo de cada bomba y cada liquidación. Los datos guardados con la versión anterior abren y dan los
 mismos totales.
 
-## FUEC (22-dic-2026)
+## FUEC (24-dic-2026)
 
-Los FUEC se hacen en SIROCO. Flota solo lleva el registro (`fuec.js`) y avisa cuándo toca sacar otro.
-Una primera versión de ese día los generaba: se quitó. Lo que alguien haya guardado con ella no se
-borra (`fuecsViejos` y los datos de empresa, contratos y conductores siguen en la copia), pero no cuenta.
+Flota expide los FUEC (`expedir.js`) y lleva el registro de todos (`fuec.js`), también de los que se hagan en SIROCO.
 
-- **Guardar:** foto o PDF, carro y fechas. Contrato, número y conductor son opcionales. El archivo
-  queda en el aparato y va en la copia de seguridad.
-- **Estado por carro y contrato:** vencido, por vencer, sin FUEC o al día. Dos seguidos cuentan como uno.
-- **Cuándo avisa** (Resolución 6652 de 2019, art. 15): cuando se va a vencer y el contrato sigue; o cuando
-  un carro entra a un contrato que ya lleva sus FUEC aquí y no tiene el suyo. Usa los avisos de siempre y
-  "¿Desde cuándo avisar?" (lo normal son 3 días).
-- **Cuándo no avisa:** si el FUEC llega hasta el fin del contrato, si el contrato terminó, si el carro se
-  retiró o si tocaron "Ya no necesita otro".
+**Norma (24-dic-2026).** Rige la Resolución 6652 de 2019: los expide la empresa habilitada, impresos y firmados por
+el gerente. El Decreto 1048 de 2026 dice que se expedirán por el RUNT con el mecanismo que defina el Ministerio; el proyecto
+de esa resolución (junio de 2026) no aparece expedido. Cuando empiece a regir, desde aquí ya no se podrán expedir.
+
+- **Orden:** carro, contrato, conductor, recorrido y fechas. Al elegir el carro se llena lo que ya se sabe. El contrato y el
+  conductor se crean ahí mismo. La empresa y los logos se ponen una vez (`D.fuecEmpresa`; los logos son archivos).
+- **Número** (`fuec-numero.js`, art. 4): 21 dígitos. Sigue el más alto entre lo que se diga que va en SIROCO (`k.fuec.ultimo`),
+  los guardados con su número y los expedidos aquí, contando anulados y borrados. Con cuentas lo da el servidor
+  (`POST /api/fuec`) y por eso necesita señal; repetir el mismo pedido devuelve el mismo número. Sin servidor sale del aparato.
+- **Bloquea:** datos incompletos, sin logos, papeles o licencia vencidos, sin fecha o pendientes, y fechas por fuera del contrato.
+- **Vista previa:** la hoja completa con "BORRADOR", sin gastar número.
+- **Lo expedido no cambia:** queda copiado en `f.hecho`. No se edita ni se borra, se anula (lo cuida `revisarFuec` en `permisos.mjs`).
+- **Firma:** Flota no firma. A mano: se imprimen original y copia. Digital: el gerente firma el PDF con su certificado, por
+  fuera, y se sube; Flota solo mira que traiga firma, no valida el certificado. No se pone una imagen de la firma: la
+  Resolución habla de firma del gerente (art. 7) y de firma digital de la Ley 527 (art. 8), y el Ministerio, cuando le
+  preguntaron por la escaneada (radicado 20254070307091 de 2025), respondió que la digital.
+- **Avisos** (art. 15): cuando se va a vencer y el contrato sigue; o cuando un carro entra a un contrato que ya lleva sus FUEC
+  aquí y no tiene el suyo. Lo normal son 3 días antes. No avisa si llega hasta el fin del contrato, si el contrato terminó, si el
+  carro se retiró o si tocaron "Ya no necesita otro".
+- Los de la primera versión (22 dic) siguen aparte en `fuecsViejos`: no cuentan como vigentes, pero sus números no se repiten.
+- **Probado** con datos inventados: dos celulares expidiendo a la vez, señal cortada a mitad, sin señal, textos muy largos en una
+  hoja, 360/390/1280 px y tres tamaños de letra, y sin las funciones que le faltan a un navegador viejo.
+  **Sin probar:** celular e impresora reales, un PDF firmado con un certificado de verdad y la comparación con un FUEC de SIROCO.
 
 ## Cuentas y datos compartidos (22-dic-2026)
 

@@ -232,7 +232,7 @@ function dlgCambiarPerfil() {
     }, { guardar: 'Cambiar' });
 }
 
-const MAS_PERSONA = [['licVence', 'La licencia vence el', 'date'], ['licCat', 'Categoría de la licencia'], ['licDesde', 'Licencia expedida el', 'date'], ['documento', 'Documento (Nº de licencia)'],
+const MAS_PERSONA = [['licVence', 'La licencia vence el', 'date'], ['licCat', 'Categoría de la licencia'], ['licDesde', 'Licencia expedida el', 'date'], ['documento', 'Número de la licencia'], ['cedula', 'Cédula'],
   ['telefono2', 'Otro teléfono', 'tel'], ['correo', 'Correo'], ['direccion', 'Dirección']];
 function dlgPersona(p, rol = 'conductor') {
   const nuevo = !p;

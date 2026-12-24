@@ -2,7 +2,7 @@
 // Lo que comparten el servidor y los celulares: pasar los datos de la app a fichas sueltas y al revés,
 // y juntar cambios hechos al tiempo por dos personas. Así nadie pisa todo: solo viaja el campo que cambió.
 globalThis.Comun = (() => {
-  const CONFIG = ['empresa', 'aviso', 'vinculaciones', 'plantilla', 'tiposContrato', 'conceptos', 'avisosPapel', 'guia'];
+  const CONFIG = ['empresa', 'aviso', 'vinculaciones', 'plantilla', 'tiposContrato', 'conceptos', 'avisosPapel', 'guia', 'fuecEmpresa'];
   const DE_CARRO = ['docs', 'recibos', 'pendientes', 'lecturas', 'mant'];
   const LISTAS = ['contratos', 'recorridos', 'bombas', 'viajes', 'personas', 'fuecs', 'fuecsViejos'];
   // Primero lo que contiene a otras cosas: el servidor recibe el carro antes que sus recibos
@@ -155,6 +155,11 @@ globalThis.Comun = (() => {
     for (const k of ['vinculaciones', 'plantilla', 'tiposContrato', 'conceptos']) if (Array.isArray(copia[k])) D[k] = [...new Set([...D[k], ...copia[k]])];
     D.avisosPapel = { ...copia.avisosPapel, ...D.avisosPapel };
     D.guia = { ...copia.guia, ...D.guia };
+    // Los datos de la empresa para el FUEC llegan completos o no llegan. Los logos viejos iban dentro de los datos: se vuelven a subir
+    if (!D.fuecEmpresa?.razon && copia.fuecEmpresa?.razon && !copia.fuecEmpresa.ejemplo) {
+      D.fuecEmpresa = copia.fuecEmpresa;
+      for (const k of ['logo', 'logoMin']) if (D.fuecEmpresa[k]?.clave) fotos.add(D.fuecEmpresa[k].clave); else delete D.fuecEmpresa[k];
+    }
 
     // Las bombas, contratos y viajes van primero porque los recibos los nombran
     unir('bombas', (o, x) => plano(o.nombre) === plano(x.nombre), null, (o, x) => sumar(o.abonos, x.abonos, a => [a.fecha, a.valor, a.nota].join()));
@@ -212,8 +217,8 @@ globalThis.Comun = (() => {
       rellenar(o, x, ['id', 'rol', 'nombre', 'carro', 'carros']);
     });
     unir('recorridos', (o, x) => plano(o.nombre) === plano(x.nombre), x => { x.carro = idDe(x.carro); x.contrato = idDe(x.contrato); });
-    unir('fuecs', (o, x) => o.carro === idDe(x.carro) && o.desde === x.desde && o.hasta === x.hasta && (o.contrato || '') === idDe(x.contrato),
-      x => { n.fuecs++; x.carro = idDe(x.carro); x.contrato = idDe(x.contrato); if (x.archivo) fotos.add(x.archivo); });
+    unir('fuecs', (o, x) => o.hecho || x.hecho ? !!x.numero && o.numero === x.numero : o.carro === idDe(x.carro) && o.desde === x.desde && o.hasta === x.hasta && (o.contrato || '') === idDe(x.contrato),
+      x => { n.fuecs++; x.carro = idDe(x.carro); x.contrato = idDe(x.contrato); for (const k of [x.archivo, x.firmado, x.hecho?.logo?.clave, x.hecho?.logoMin?.clave]) if (k) fotos.add(k); });
     unir('fuecsViejos', () => false);
     for (const [k, a] of Object.entries(copia.agenda || {})) {
       const [c, dia] = k.split('|'), destino = idDe(c) + '|' + dia;

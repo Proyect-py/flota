@@ -18,7 +18,7 @@ const nuevoEstado = () => ({
   carros: [], agenda: {}, contratos: [], recorridos: [],
   conceptos: ['Combustible', 'Peajes', 'Parqueadero', 'Aseo y lavado', 'Monitora', 'Conductor', 'Viáticos', 'Mantenimiento', 'Repuestos', 'Llantas', 'Papeles y seguros', 'Varios'],
   bombas: [], viajes: [], personas: [], pin: '',
-  fuecs: [], // ver fuec.js
+  fuecs: [], fuecEmpresa: {}, // ver fuec.js y expedir.js
   guia: {}, // qué va en cada columna de gastos, solo lo que cambiaron: ver GUIA en cuentas.js
   avisosPapel: {}, // desde cuándo avisar cada papel en los carros nuevos: { SOAT: 7 }
 });
@@ -132,7 +132,8 @@ async function exportar() {
   for (const c of D.carros) for (const r of c.recibos) {
     if (r.foto) { const b = await Fotos.leer(r.foto); if (b) fotos[r.foto] = await blobATexto(b); }
   }
-  for (const f of D.fuecs) if (f.archivo) { const b = await Fotos.leer(f.archivo); if (b) fotos[f.archivo] = await blobATexto(b); }
+  const delFuec = f => [f.archivo, f.firmado, f.hecho?.logo?.clave, f.hecho?.logoMin?.clave];
+  for (const k of new Set([...D.fuecs.flatMap(delFuec), D.fuecEmpresa.logo?.clave, D.fuecEmpresa.logoMin?.clave])) if (k) { const b = await Fotos.leer(k); if (b) fotos[k] = await blobATexto(b); }
   return JSON.stringify({ app: 'flota', fecha: hoy(), datos: D, fotos });
 }
 

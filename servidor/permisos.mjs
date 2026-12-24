@@ -9,7 +9,7 @@ const no = t => { throw new Rechazo(t); };
 const ID = /^[a-z0-9]{5,40}$/, FECHA = /^\d{4}-\d\d-\d\d$/, PROHIBIDO = new Set(['__proto__', 'constructor', 'prototype']);
 export const esId = x => typeof x === 'string' && ID.test(x);
 const fechas = new Set(['fecha', 'desde', 'hasta', 'salida', 'regreso', 'vence', 'ultimaFecha', 'creado', 'liquidadoEl', 'licVence', 'licDesde', 'afiliacion', 'matricula']);
-const refs = new Set(['foto', 'archivo', 'carro', 'contrato', 'viaje', 'mant']);
+const refs = new Set(['foto', 'archivo', 'firmado', 'carro', 'contrato', 'viaje', 'mant']);
 const numeros = new Set(['monto', 'km', 'galones', 'anticipo', 'cobrado', 'kmSalida', 'kmRegreso', 'puestos', 'tanque', 'rendimientoManual', 'cadaKm', 'cadaMeses', 'ultimoKm', 'min', 'lat', 'lng', 'modelo']);
 const listas = { carros: 'ids', etiquetas: 'textos', vinculaciones: 'textos', plantilla: 'textos', tiposContrato: 'textos', conceptos: 'textos' };
 const fijos = { rol: ['gerente', 'empleado', 'conductor', 'monitora'] };
@@ -113,7 +113,7 @@ export function vistaConductor(bd, cuenta) {
 // (así no sirve anotar un recibo propio con la clave de la foto de otro carro).
 export function puedeLeerArchivo(bd, cuenta, archivo) {
   if (cuenta.rol === 'familia' || archivo.autor === cuenta.id) return true;
-  return vistaConductor(bd, cuenta).some(f => (f.j.foto === archivo.clave || f.j.archivo === archivo.clave) && bd.ficha(f.t, f.id).autor !== cuenta.id);
+  return vistaConductor(bd, cuenta).some(f => [f.j.foto, f.j.archivo, f.j.firmado].includes(archivo.clave) && bd.ficha(f.t, f.id).autor !== cuenta.id);
 }
 export const puedeCambiarArchivo = (cuenta, archivo) => !archivo || cuenta.rol === 'familia' || archivo.autor === cuenta.id;
 
@@ -141,4 +141,20 @@ export function revisarConductor(bd, cuenta, { t, id, p, borrar, fila, j }) {
   if (r.mant && bd.ficha('mant', r.mant)?.p !== p) no('Ese mantenimiento no es de su carro');
   if (r.foto) { const a = bd.archivo(r.foto); if (a && a.autor !== cuenta.id && r.foto !== fila?.j.foto) no('Esa foto no es suya'); }
   return r;
+}
+
+// ---------- FUEC expedidos en Flota ----------
+// Un FUEC ya expedido no se corrige ni se borra (Resolución 6652 de 2019, art. 10): se anula y se hace otro. Y ningún número sale dos veces.
+export function revisarFuec(bd, { id, borrar, fila, j }) {
+  const { FIJO, digitos } = globalThis.NumeroFuec;
+  if (!fila?.j.hecho && !j?.hecho) return;
+  if (borrar) no('Un FUEC expedido no se borra: se anula');
+  if (fila) {
+    if (!!fila.j.hecho !== !!j.hecho || FIJO.some(k => !globalThis.Comun.igual(fila.j[k], j[k]))) no('Un FUEC expedido no se cambia: anúlelo y haga otro');
+    if (fila.j.anulado && !globalThis.Comun.igual(fila.j.anulado, j.anulado)) no('Un FUEC anulado se queda anulado');
+    return;
+  }
+  const n = digitos(j.numero);
+  if (n.length !== 21) no('El número del FUEC no está completo');
+  if (bd.fuecsTodos().some(f => f.id !== id && digitos(f.numero) === n)) no(`El número ${n} de FUEC ya se usó`);
 }

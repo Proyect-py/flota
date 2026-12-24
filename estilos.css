@@ -727,3 +727,26 @@ details[open] > summary::after { transform: rotate(225deg); margin-top: .25em; }
   .libro .nombre-gasto input { min-width: 9.2rem; } .libro input.der { min-width: 5.6rem; }
 }
 @media print { .libro, .tabla { max-height: none; overflow: visible; box-shadow: none; } .libro tr.nuevo, .libro .quitar, .libro .mini { display: none !important; } }
+
+/* ---- Expedir FUEC ---- */
+.pasos { display: grid; gap: .8rem; max-width: 46rem; margin-bottom: 1rem; }
+.paso h2 { display: flex; align-items: center; gap: .6rem; margin: 0 0 .7rem; }
+.paso > select, .con-quitar select { width: 100%; }
+.paso > .botonera { margin-top: .7rem; }
+.paso .campo { margin-bottom: .6rem; }
+.paso .casilla, .paso .ayuda { margin-bottom: 0; }
+.num-paso { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--primario); color: #fff; font-size: 1rem; }
+.paso.listo .num-paso { background: var(--ok); }
+.con-quitar { display: flex; gap: .5rem; margin-bottom: .5rem; }
+#fuec-revision { max-width: 46rem; }
+.hoja-fuec { max-width: 46rem; border: 1px solid var(--linea); box-shadow: var(--sombra); margin-bottom: .6rem; background: #fff; overflow: auto; }
+.hoja-fuec svg, #impresion svg { display: block; width: 100%; height: auto; }
+.hoja-fuec.grande { max-height: 75vh; } .hoja-fuec.grande svg { width: 52rem; max-width: none; }
+.hoja-fuec + .btn { margin-bottom: 1rem; }
+.entrega { margin: 0 0 1rem; padding-left: 1.6rem; } .entrega li { margin: .35rem 0; }
+.cartel ul { margin: 0; padding-left: 1.3rem; }
+.cartel.firmado { display: block; background: var(--ok-f, #e3f4e8); }
+.logo-puesto { display: block; max-width: 12rem; max-height: 4rem; margin-bottom: .4rem; }
+#impresion { display: none; }
+@media print { #impresion { display: block; } #impresion > div { width: 8.5in; height: 10.99in; overflow: hidden; break-after: page; } #impresion > div:last-child { break-after: auto; } }
+dialog .botonera + .subir-foto { margin-top: .8rem; }

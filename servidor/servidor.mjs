@@ -6,7 +6,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { abrirBase, huella, azar, nuevoId } from './base.mjs';
 import { cifrar, comprobar, claveFloja, celularLimpio, Limite } from './contrasenas.mjs';
-import { puedeLeerArchivo, puedeCambiarArchivo, esId, carrosDeCuenta } from './permisos.mjs';
+import { puedeLeerArchivo, puedeCambiarArchivo, esId, carrosDeCuenta, Rechazo } from './permisos.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url)), APP = path.dirname(AQUI);
 const DIA = 864e5, SESION = 180 * DIA, MIN = 6e4;
@@ -218,6 +218,12 @@ export function crearServidor({ carpeta, avisar = console.log }) {
       // Mientras llegaba el pedido pudieron quitarle el acceso
       const ahora = sesion(req, res), r = ops.length ? bd.aplicar(ahora, ops) : { rechazos: [], choques: 0 };
       return { ...r, ...bd.novedades(ahora, { rev: +d.rev || 0, epoca: String(d.epoca || ''), h: String(d.h || '') }) };
+    },
+    'POST /api/fuec': async (req, res) => {
+      const c = sesion(req, res); familia(c);
+      if (!lim.cambios.pasa(c.id)) falla(429, DEMASIADO);
+      const d = await json(req, 100_000), ahora = sesion(req, res); familia(ahora);
+      try { return bd.expedirFuec(ahora, d); } catch (e) { if (e instanceof Rechazo) falla(409, e.message); throw e; }
     },
     // ---------- Quién puede entrar ----------
     'GET /api/cuentas': (req, res) => {
