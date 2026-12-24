@@ -286,19 +286,19 @@ function subRecibos(c) {
 
 // ---------- Escribir en una casilla ----------
 let escrita = null; // la que se está escribiendo: { c, f, j, k, r, valor, nota, viaje }
-function abrirCasilla(c, f, j) {
+function abrirCasilla(c, f, j, otro) { // otro: un gasto más del mismo tipo y día
   cerrarCasilla();
-  const k = D.conceptos[j], xs = gastosDe(c, f, k), r = xs[0], b = $(`.hoja [data-f="${f}"][data-j="${j}"]`);
+  const k = D.conceptos[j], xs = otro ? [] : gastosDe(c, f, k), r = xs[0], b = $(`.hoja [data-f="${f}"][data-j="${j}"]`);
   if (!b) return;
   if (!puede('liquidar') || xs.length > 1 || (r && (marca(r) || r.fuera || liquidado(r) || r.concepto !== k))) return xs.length === 1 ? dlgVerRecibo(c, r) : dlgCelda({ c, desde: f, hasta: f }, k);
   const v = !r && viajesAbiertos(c).find(v => v.salida <= f && (v.regreso || f) >= f), td = b.closest('td');
   td.classList.add('escribe');
   td.innerHTML = `<input inputmode="numeric" autocomplete="off" enterkeyhint="done" value="${r?.monto ? miles(r.monto) : ''}" aria-label="${esc(k)}, ${fmtFecha(f)}">`;
   const barra = Object.assign(document.createElement('div'), { className: 'barra-casilla' });
-  barra.innerHTML = `<p><b>${esc(k)}</b> · ${fmtFecha(f)}${r ? ` · Pagó: ${esc(nombrePago(r))}` : ''}</p>
+  barra.innerHTML = `<p><b>${otro ? 'Otro gasto de ' : ''}${esc(k)}</b> · ${fmtFecha(f)}${r ? ` · Pagó: ${esc(nombrePago(r))}` : ''}</p>
     ${v ? casilla('delViaje', true, `Se pagó con la plata del viaje a ${esc(v.destino)}`) : ''}
     <input name="nota" value="${esc(r?.nota)}" placeholder="¿Qué fue? (opcional)" aria-label="¿Qué fue?" autocomplete="off">
-    <div class="botonera"><button type="button" class="btn sec" data-acc="casillaMas">${icono('camara')} ${r?.foto ? 'Ver recibo' : 'Foto y más'}</button><button type="button" class="btn" data-acc="casillaLista">Listo</button></div>`;
+    <div class="botonera">${r ? `<button type="button" class="btn sec" data-acc="casillaOtro">${icono('mas')} Otro gasto</button>` : ''}<button type="button" class="btn sec" data-acc="casillaMas">${icono('camara')} ${r?.foto ? 'Ver recibo' : 'Foto y más'}</button><button type="button" class="btn" data-acc="casillaLista">Listo</button></div>`;
   $('#main').append(barra);
   escrita = { c, f, j, k, r, valor: $('input', td), nota: $('[name=nota]', barra), viaje: $('[name=delViaje]', barra), v };
   escrita.valor.focus(); escrita.valor.select();
@@ -391,7 +391,7 @@ function dlgCelda(d, k) {
   const rs = d.c.recibos.filter(r => r.fecha >= d.desde && r.fecha <= d.hasta && columna(r.concepto) === k).sort(masNuevo);
   const fecha = hoy() >= d.desde && hoy() <= d.hasta ? hoy() : d.desde;
   dialogo(`${placa(d.c.placa)} ${esc(k)}`, rs.length ? `${listaGastos(d.c, rs, true)}<p class="grande">Total: <b>${pesos(suma(rs))}</b>${(x => x ? `<br><small>Sin sumar: ${pesos(x)}</small>` : '')(sum(rs.filter(r => r.fuera && r.ojo).map(r => r.monto)))}</p>` : '<p class="nada">No hay gastos en esta casilla.</p>', null,
-    { botones: [{ texto: `${icono('mas')} Añadir gasto`, clase: '', accion: () => dlgRecibo(d.c, null, { concepto: k, fecha }) }] });
+    { botones: [{ texto: `${icono('mas')} Agregar otro gasto`, clase: '', accion: () => dlgRecibo(d.c, null, { concepto: k, fecha }) }] });
 }
 
 // ---------- Bombas ----------
@@ -523,12 +523,12 @@ function subViajesCarro(c) {
 // Quién pagó un gasto de viaje
 const pagosViaje = r => [['conductor', 'La plata del viaje'], ['empresa', 'La empresa'], ...D.bombas.map(b => ['bomba:' + b.id, b.nombre])];
 const conFoto = r => r.foto ? `<img data-foto="${r.foto}" alt="Foto del recibo">` : icono('camara');
-// Un renglón de la cuadrícula del viaje; sin recibo es el renglón vacío para añadir otro
+// Un renglón de la cuadrícula del viaje; sin recibo es un renglón vacío, que no se guarda ni cuenta hasta escribirle algo
 function renglonViaje(v, r) {
   const g = r || { fecha: diaDeViaje(v), concepto: varios(), pago: 'conductor' }, n = r ? esc(r.nota || r.concepto) : 'gasto nuevo';
   return `<tr data-r="${r?.id || ''}" class="${r ? marca(r) || (r.fuera ? 'sin' : '') : 'nuevo'}">
-    <td class="nombre-gasto"><input data-g="nota" value="${esc(r ? r.nota || (r.monto ? r.concepto : '') : '')}" placeholder="${r ? '¿Qué fue?' : 'Escriba otro gasto'}" aria-label="Nombre de ${n}" autocomplete="off"></td>
-    <td><input data-g="monto" class="der" inputmode="numeric" value="${r?.monto ? miles(r.monto) : ''}" placeholder="0" aria-label="Valor de ${n}" autocomplete="off"></td>
+    <td class="nombre-gasto"><input data-g="nota" value="${esc(r ? r.nota || (r.monto ? r.concepto : '') : '')}" placeholder="${r ? '¿Qué fue?' : 'Escriba un gasto'}" aria-label="Nombre de ${n}" autocomplete="off" enterkeyhint="enter"></td>
+    <td><input data-g="monto" class="der" inputmode="numeric" value="${r?.monto ? miles(r.monto) : ''}" placeholder="0" aria-label="Valor de ${n}" autocomplete="off" enterkeyhint="enter"></td>
     <td><button class="mini" data-acc="respaldo" aria-label="Recibo de ${n}">${r ? conFoto(r) : icono('camara')}</button></td>
     <td><input type="date" data-g="fecha" value="${g.fecha}" aria-label="Fecha de ${n}"></td>
     <td><select data-g="concepto" aria-label="Columna de ${n}">${conceptosCon(g.concepto).map(k => `<option${k === g.concepto ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select></td>
@@ -564,12 +564,13 @@ function vViaje(id) {
   </section>
   <h2 class="grupo">Gastos del viaje <small id="cuantos-viaje">${k.gs.length}</small></h2>
   ${escribe ? `${cerca ? `<div class="cartel"><p>${cerca === 1 ? 'Hay un gasto' : `Hay ${cerca} gastos`} de ${esc(k.c.placa)} en esas fechas que no ${cerca === 1 ? 'está' : 'están'} en ningún viaje.</p><button class="btn chico" data-acc="elegirRecibos" data-id="${v.id}">Ver cuáles son de este viaje</button></div>` : ''}
-    <p class="ayuda no-imprimir">Escriba el nombre y el valor. La cámara le pone su recibo. La columna se escoge sola por el nombre y se puede cambiar. <button class="enlace" data-acc="columnas">¿Qué va en cada columna?</button></p>
+    <p class="ayuda no-imprimir">Un gasto en cada renglón: escriba el nombre y el valor. La cámara le pone su recibo. La columna se escoge sola por el nombre y se puede cambiar. <button class="enlace" data-acc="columnas">¿Qué va en cada columna?</button></p>
     <div class="tabla libro" data-viaje="${v.id}" data-guarda="viaje/${v.id}"><table><thead><tr><th>¿Qué fue?</th><th>Valor</th><th>Recibo</th><th>Fecha</th><th>Columna</th><th>Se pagó con</th><th><span class="oculto">Quitar</span></th></tr></thead>
-      <tbody>${gs.map(r => renglonViaje(v, r)).join('')}${renglonViaje(v)}</tbody></table></div>`
+      <tbody>${gs.map(r => renglonViaje(v, r)).join('')}${renglonViaje(v).repeat(VACIOS)}</tbody></table></div>`
     : k.gs.length ? listaGastos(null, k.gs) : '<p class="nada">Todavía no hay gastos en este viaje.</p>'}
   <div class="botonera no-imprimir">
-    ${k.c && abierto ? `<button class="btn" data-acc="gastoViaje" data-id="${v.id}">${icono('camara')} Añadir con foto</button>` : ''}
+    ${escribe ? `<button class="btn" data-acc="otroGasto">${icono('mas')} Agregar gasto</button>` : ''}
+    ${k.c && abierto ? `<button class="btn${escribe ? ' sec' : ''}" data-acc="gastoViaje" data-id="${v.id}">${icono('camara')} Agregar con foto</button>` : ''}
     ${escribe ? `<button class="btn sec" data-acc="elegirRecibos" data-id="${v.id}">Elegir recibos guardados</button>` : ''}</div>
   ${gerencia ? `<section class="tarjeta liquidacion" data-viaje="${v.id}"><h2>Cuánto costó y cuánto quedó</h2><table class="cuentas-viaje">
       <tbody id="costo-viaje">${costoViaje(k)}</tbody><tbody>${filaCuenta('Valor cobrado al cliente', escribe ? datoViaje(v, 'cobrado', 'Valor cobrado al cliente') : pesos(v.cobrado))}</tbody><tbody id="ganancia-viaje">${gananciaViaje(v, k)}</tbody></table></section>` : ''}
@@ -587,8 +588,37 @@ function refrescarViaje(v) {
   const k = cuentasViaje(v), poner = (id, html) => { const x = $('#' + id); if (x) x.innerHTML = html; };
   poner('saldo-viaje', saldoViaje(v, k)); poner('costo-viaje', costoViaje(k)); poner('ganancia-viaje', gananciaViaje(v, k)); poner('cuantos-viaje', k.gs.length);
 }
-document.addEventListener('change', e => {
+// Siempre quedan renglones vacíos de sobra, como en el Excel: apenas se empieza uno, aparece otro abajo
+const VACIOS = 4;
+const estaVacio = tr => !tr.dataset.r && !$('[data-g=nota]', tr).value.trim() && !$('[data-g=monto]', tr).value.trim();
+function renglonesDeSobra(v, cuerpo) {
+  for (let n = [...cuerpo.rows].filter(estaVacio).length; n < VACIOS; n++) cuerpo.insertAdjacentHTML('beforeend', renglonViaje(v));
+}
+let sinGuardar = null; // la casilla del viaje que se está escribiendo
+document.addEventListener('input', e => {
   const t = e.target, v = D.viajes.find(x => x.id === t.closest('[data-viaje]')?.dataset.viaje);
+  if (!v || !(t.dataset.g || t.dataset.dato)) return;
+  sinGuardar = t;
+  if (t.dataset.g) renglonesDeSobra(v, t.closest('tbody'));
+});
+// Si salen de la pantalla sin tocar otra casilla, lo escrito también queda guardado
+const guardarPendiente = () => { const t = sinGuardar; if (t) { guardarDelViaje(t); return true; } };
+window.addEventListener('hashchange', () => { if (guardarPendiente()) render(); });
+window.addEventListener('pagehide', guardarPendiente);
+document.addEventListener('visibilitychange', () => { if (document.hidden) guardarPendiente(); });
+// Enter (la flecha del teclado del celular) pasa del nombre al valor, y del valor al renglón siguiente
+document.addEventListener('keydown', e => {
+  const t = e.target, tr = e.key === 'Enter' && t.matches?.('.libro input') && t.closest('tr');
+  if (!tr) return;
+  e.preventDefault();
+  if (t === sinGuardar) guardarDelViaje(t);
+  irA(t.dataset.g === 'nota' ? $('[data-g=monto]', tr) : $('[data-g=nota]', tr.nextElementSibling || tr));
+});
+function irA(x) { x.focus(); x.scrollIntoView?.({ block: 'center', inline: 'nearest' }); }
+document.addEventListener('change', e => guardarDelViaje(e.target));
+function guardarDelViaje(t) {
+  if (t === sinGuardar) sinGuardar = null;
+  const v = D.viajes.find(x => x.id === t.closest('[data-viaje]')?.dataset.viaje);
   if (!v || v.estado === 'liquidado') return;
   if (t.dataset.dato) { v[t.dataset.dato] = entero(t.value); t.value = v[t.dataset.dato] ? miles(v[t.dataset.dato]) : ''; guardar(); return refrescarViaje(v); }
   if (!t.dataset.g) return;
@@ -599,7 +629,6 @@ document.addEventListener('change', e => {
     r = reciboNuevo({ fecha: q('fecha').value || diaDeViaje(v), concepto: q('concepto').value, pago: q('pago').value, viaje: v.id });
     (suyo = c).recibos.push(r);
     tr.dataset.r = r.id; tr.className = '';
-    tr.insertAdjacentHTML('afterend', renglonViaje(v));
   }
   if (campo === 'nota') {
     // Si la columna la puso Flota (o nadie la ha tocado), sigue al nombre; si la escogieron a mano, se queda
@@ -609,9 +638,10 @@ document.addEventListener('change', e => {
   } else if (campo === 'monto') { r.monto = entero(t.value); t.value = r.monto ? miles(r.monto) : ''; if (r.ojo) { listo(r, { fuera: false }); tr.className = ''; } }
   else if (campo === 'fecha') { if (t.value) r.fecha = t.value; else t.value = r.fecha; }
   else r[campo] = t.value;
-  if (!r.nota && !r.monto && !r.foto) { suyo.recibos = suyo.recibos.filter(x => x !== r); tr.remove(); }
+  if (!r.nota && !r.monto && !r.foto) { suyo.recibos = suyo.recibos.filter(x => x !== r); tr.dataset.r = ''; tr.className = 'nuevo'; }
+  renglonesDeSobra(v, tr.parentElement);
   guardar(); refrescarViaje(v);
-});
+}
 
 // Ponerle su recibo a un gasto: foto nueva, o uno ya guardado de ese carro (también los que lleguen por WhatsApp)
 function dlgRespaldo(c, r) {
@@ -755,6 +785,7 @@ Object.assign(ACC, {
   columnas: () => dlgColumnas(),
   casilla: ({ id, f, j }) => abrirCasilla(carro(id), f, +j),
   casillaLista: () => cerrarCasilla(),
+  casillaOtro: () => { const { c, f, j } = escrita; cerrarCasilla(); if (!$('dialog[open]')) abrirCasilla(c, f, j, true); },
   // Con recibo ya guardado muestra la foto; si no, pasa lo escrito al formulario completo
   casillaMas: () => {
     const { c, f, k, r, valor, nota, viaje } = escrita, pre = { concepto: k, fecha: f, monto: entero(valor.value) || '', nota: nota.value.trim(), ...(viaje && !viaje.checked && { pago: 'empresa', viaje: '' }) };
@@ -794,6 +825,7 @@ Object.assign(ACC, {
   abonar: ({ id, a }) => { const b = D.bombas.find(b => b.id === id); dlgAbono(b, b.abonos.find(x => x.id === a)); },
   viaje: ({ id, c }) => dlgViaje(D.viajes.find(v => v.id === id), c),
   elegirRecibos: ({ id }) => dlgElegirRecibos(D.viajes.find(v => v.id === id)),
+  otroGasto: () => irA($('[data-g=nota]', [...$('.libro tbody').rows].find(estaVacio))),
   respaldo: (_, b) => {
     const v = D.viajes.find(x => x.id === b.closest('[data-viaje]').dataset.viaje), { c, r } = reciboDe(b.closest('tr').dataset.r);
     if (!r) return ACC.gastoViaje({ id: v.id });

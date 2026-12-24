@@ -153,6 +153,8 @@ Reemplaza las carpetas de la pestaña "Gastos" de cada carro (puntos 5 y 9 de ar
 **Para la lectura de recibos (no hecha):** debe devolver fecha, valor, nombre y una de las columnas de `D.conceptos`, con
 `guiaDe(columna)` como instrucción, y guardar con `reciboNuevo({ ..., foto, origen: 'whatsapp' })`. Si duda, columna "Varios"
 y `ojo` con el motivo: queda en amarillo y en "Por revisar". Así aparece solo en la hoja del carro y en los selectores del viaje.
+- En el viaje siempre hay cuatro renglones vacíos de sobra (no se guardan ni cuentan hasta escribirles algo) y un botón "Agregar gasto". Enter pasa del nombre al valor y del valor al renglón siguiente. Lo escrito también se guarda si salen de la pantalla sin tocar otra casilla.
+- En la hoja del carro, una casilla que ya tiene un gasto ofrece "Otro gasto" para sumar uno más del mismo tipo ese día.
 
 ## Lo que falta
 
