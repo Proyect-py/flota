@@ -44,7 +44,7 @@ bash flota-servidor/servidor/celular/termux.sh instalar
 Al abrir Termux de nuevo queda el comando corto `flota`: `flota conectar`, `flota publicar`, `flota link-dueno`,
 `flota estado`, `flota parar`, `flota arrancar`, `flota actualizar`. Prende solo al encender el celular, se levanta si
 se cae, y abrir Termux la revive si Android la cerró. Los datos quedan dentro de Termux: **desinstalarlo los borra**.
-Prendió en un Redmi 9A (aarch64, MIUI 12.5, Node 24.24); falta comprobar ahí el link público y el reinicio.
+Prendió en un Redmi 9A (aarch64, MIUI 12.5, Node 24.24) y el link público abre desde afuera; falta comprobar ahí el reinicio.
 
 ## En un celular Android con root
 
