@@ -101,6 +101,8 @@ function render() {
     recorridos: () => vRecorridos(), recorrido: () => vRecorrido(id, sub),
     fuecs: () => vFuecs(id), fuec: () => vFuec(id), personas: () => vPersonas(id), conductores: () => vPersonas(id) }; // #/conductores: links de antes
   window.limpiarMapa?.();
+  // Una tabla que se vuelve a pintar sigue en el mismo punto
+  const antes = $('#main [data-guarda]'), punto = antes && [antes.dataset.guarda, antes.scrollLeft, antes.scrollTop];
   $('#main').innerHTML = (EN_CONTRATOS.includes(v) && grupo() !== 'trabajador' ? secciones(v) : '') + (vistas[v] || vCalendario)();
   const activa = { carro: 'carros', historial: 'carros', personas: 'carros', conductores: 'carros', contrato: 'contratos', recorrido: 'recorridos', viaje: 'cuentas', fuec: 'fuecs' }[v] || v;
   window.aplicarPerfil?.();
@@ -110,6 +112,8 @@ function render() {
   $('#cuenta').textContent = n || '';
   $('#cuenta').hidden = !n;
   cargarFotos();
+  const tabla = $('#main [data-guarda]');
+  if (punto && tabla?.dataset.guarda === punto[0]) [tabla.scrollLeft, tabla.scrollTop] = [punto[1], punto[2]];
   despues.splice(0).forEach(f => f());
 }
 
@@ -326,8 +330,8 @@ function vCarro(id, sub = 'papeles') {
   const malos = c.docs.filter(d => estadoDoc(d).k !== 'ok').length;
   const mecanica = c.mant.filter(m => ['mal', 'pronto'].includes(estadoMant(c, m).k)).length, nivel = nivelCombustible(c);
   const pestanas = [['papeles', 'Papeles', malos], ['mecanica', 'Mecánica', mecanica], ['combustible', 'Combustible', nivel && nivel.pct < .25 ? 1 : 0],
-    ['recibos', 'Gastos', puede('liquidar') ? porRevisar([c]).filter(x => marca(x.r) !== 'km').length + !!c.ojo : 0], ['pendientes', 'Pendientes', pend], ['datos', 'Datos', 0]];
-  const cuerpo = { papeles: subPapeles, mecanica: subMecanica, combustible: subCombustible, pendientes: subPendientes, recibos: subRecibos, datos: subDatos }[sub] || subPapeles;
+    ['viajes', 'Viajes', D.viajes.filter(v => v.carro === c.id && estadoViaje(v) === 'Falta liquidar').length], ['recibos', 'Gastos', puede('liquidar') ? porRevisar([c]).filter(x => marca(x.r) !== 'km').length + !!c.ojo : 0], ['pendientes', 'Pendientes', pend], ['datos', 'Datos', 0]];
+  const cuerpo = { papeles: subPapeles, mecanica: subMecanica, combustible: subCombustible, pendientes: subPendientes, recibos: subRecibos, viajes: subViajesCarro, datos: subDatos }[sub] || subPapeles;
   return `<a class="volver" href="${grupo() === 'trabajador' ? '#/inicio' : c.retirado ? '#/historial' : '#/carros'}">${icono('atras')} ${grupo() === 'trabajador' ? 'Inicio' : c.retirado ? 'Historial' : 'Todos los carros'}</a>
   ${c.retirado ? `<div class="aviso-retirado">Este carro fue retirado el ${fmtFecha(c.retirado.fecha)} (${esc(c.retirado.motivo)}).</div>` : ''}
   <div class="cabecera-carro">${placa(c.placa, true)}
@@ -644,6 +648,7 @@ function vAjustes() {
   <section class="tarjeta ajuste"><details class="listas"${matchMedia('(max-width: 700px)').matches ? '' : ' open'}><summary>Listas: vinculación, gastos, contratos y papeles</summary>
     ${campo('Tipos de vinculación', `<textarea data-aj="vinculaciones" rows="4">${esc(D.vinculaciones.join('\n'))}</textarea>`, 'Uno por renglón. Sirven para dividir los carros.')}
     ${campo('Conceptos de gastos (columnas del cuadro)', `<textarea data-aj="conceptos" rows="8">${esc(D.conceptos.join('\n'))}</textarea>`, 'Uno por renglón. Lo que no esté aquí se suma en "Varios".')}
+    <p><button class="enlace" data-acc="columnas">¿Qué va en cada columna?</button></p>
     ${campo('Tipos de contrato', `<textarea data-aj="tiposContrato" rows="5">${esc(D.tiposContrato.join('\n'))}</textarea>`, 'Uno por renglón. Ej: Colegio, Empresa, Viaje.')}
     ${campo('Papeles que se le piden a cada carro nuevo', `<textarea data-aj="plantilla" rows="8">${esc(D.plantilla.join('\n'))}</textarea>`, 'Uno por renglón. No cambia los carros que ya existen.')}
   </details></section>

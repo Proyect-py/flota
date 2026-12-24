@@ -2,7 +2,7 @@
 // Lo que comparten el servidor y los celulares: pasar los datos de la app a fichas sueltas y al revés,
 // y juntar cambios hechos al tiempo por dos personas. Así nadie pisa todo: solo viaja el campo que cambió.
 globalThis.Comun = (() => {
-  const CONFIG = ['empresa', 'aviso', 'vinculaciones', 'plantilla', 'tiposContrato', 'conceptos', 'avisosPapel'];
+  const CONFIG = ['empresa', 'aviso', 'vinculaciones', 'plantilla', 'tiposContrato', 'conceptos', 'avisosPapel', 'guia'];
   const DE_CARRO = ['docs', 'recibos', 'pendientes', 'lecturas', 'mant'];
   const LISTAS = ['contratos', 'recorridos', 'bombas', 'viajes', 'personas', 'fuecs', 'fuecsViejos'];
   // Primero lo que contiene a otras cosas: el servidor recibe el carro antes que sus recibos
@@ -154,6 +154,7 @@ globalThis.Comun = (() => {
     for (const k of ['empresa', 'aviso']) if (igual(D[k], inicial[k]) && !vacio(copia[k])) D[k] = copia[k];
     for (const k of ['vinculaciones', 'plantilla', 'tiposContrato', 'conceptos']) if (Array.isArray(copia[k])) D[k] = [...new Set([...D[k], ...copia[k]])];
     D.avisosPapel = { ...copia.avisosPapel, ...D.avisosPapel };
+    D.guia = { ...copia.guia, ...D.guia };
 
     // Las bombas, contratos y viajes van primero porque los recibos los nombran
     unir('bombas', (o, x) => plano(o.nombre) === plano(x.nombre), null, (o, x) => sumar(o.abonos, x.abonos, a => [a.fecha, a.valor, a.nota].join()));

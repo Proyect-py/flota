@@ -135,6 +135,25 @@ borra (`fuecsViejos` y los datos de empresa, contratos y conductores siguen en l
 - Probado con datos inventados a 360, 390 y 412 px con los tres tamaños de letra, en tableta y en computador:
   ninguna pantalla ni ventana se sale del ancho, y los totales son los mismos de antes.
 
+## Cuadrícula por carro y por viaje (24-dic-2026)
+
+Reemplaza las carpetas de la pestaña "Gastos" de cada carro (puntos 5 y 9 de arriba).
+
+- **Gastos del carro:** una hoja por mes, un renglón por día y una columna por tipo de gasto, como el Excel de la
+  empresa; "Todo 2026" muestra los meses. Se toca la casilla y se escribe (`abrirCasilla` y `cerrarCasilla`): se guarda
+  al tocar otra cosa. Si hay varios gastos, una marca o un viaje liquidado, abre la lista. Vacía = pregunta si se borra.
+  Un valor muy distinto de lo normal queda sumado y en amarillo. Lo rojo sale tachado y no suma.
+- **Qué va en cada columna:** `GUIA` en `cuentas.js`, y `D.guia` con lo que cambien. `conceptoDe(texto)` escoge la
+  columna por las palabras; lo que no reconoce va a "Varios".
+- **Viajes en cada carro:** pestaña con lo que se dio, lo gastado y lo que sobró o faltó. Un viaje se crea antes o después.
+- **Dentro del viaje:** cuadrícula donde se escribe nombre, valor, fecha, columna y con qué se pagó, y el recibo de respaldo.
+  Cada renglón es un recibo del carro con `viaje`, así que está una sola vez en las cuentas.
+- **Respaldo:** foto nueva o un recibo guardado del carro. Si el gasto ya estaba escrito a mano, los dos quedan en uno.
+
+**Para la lectura de recibos (no hecha):** debe devolver fecha, valor, nombre y una de las columnas de `D.conceptos`, con
+`guiaDe(columna)` como instrucción, y guardar con `reciboNuevo({ ..., foto, origen: 'whatsapp' })`. Si duda, columna "Varios"
+y `ojo` con el motivo: queda en amarillo y en "Por revisar". Así aparece solo en la hoja del carro y en los selectores del viaje.
+
 ## Lo que falta
 
 1. **Seguridad real de los perfiles.** En la app publicada solo cambian lo que se ve, y la clave de gerente

@@ -660,3 +660,67 @@ details[open] > summary::after { transform: rotate(225deg); margin-top: .25em; }
   html[data-letra=enorme] .fila:has(> .marcar) { flex-wrap: wrap; }
 }
 @media (max-width: 700px) { .listas summary { display: flex; align-items: center; font-weight: 650; cursor: pointer; } }
+
+/* ---- Cuadrícula de un carro y de un viaje: se escribe en la casilla, como en el Excel ---- */
+.enlace { border: 0; background: none; padding: .3rem 0; font: inherit; font-weight: 650; color: var(--primario-2); text-decoration: underline; cursor: pointer; }
+.hojas { position: relative; display: flex; gap: .4rem; overflow-x: auto; padding: .2rem 0 .5rem; margin-bottom: .5rem; }
+.hojas .chip { flex: none; padding: .3rem .9rem; }
+.hojas .chip.vacia:not([aria-pressed="true"]) { color: var(--suave); font-weight: 500; border-style: dashed; }
+.hojas select { flex: none; width: auto; min-height: 2.6rem; }
+.totales.una { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); padding: .8rem 1rem; }
+.totales.una div { flex: 1 1 12rem; padding: 0; box-shadow: none; }
+.hoja { max-height: calc(100vh - 8rem); max-height: calc(100dvh - 8rem); }
+.hoja td button, .cuadro.hoja td button.con { min-width: 5.6rem; height: 2.5rem; position: relative; padding: 0 .1rem 0 1.1rem; }
+.hoja td button { display: flex; align-items: center; justify-content: flex-end; gap: .3rem; }
+.hoja td button .ico { width: .95em; height: .95em; color: var(--primario-2); }
+.hoja td button s { color: var(--mal); }
+.hoja td .veces { color: var(--suave); font-size: .78rem; }
+.hoja td button.con-nota::after { content: ""; position: absolute; top: 0; right: -.55rem; border: solid transparent; border-width: 0 0 .5rem .5rem; border-top: .5rem solid var(--acento); border-bottom: 0; }
+.hoja .dia { display: block; padding: 0 .2rem; font-weight: 500; color: var(--suave); }
+.hoja .dia b { display: inline-block; min-width: 1.3em; text-align: right; color: var(--texto); }
+.hoja tr.finde > * { background: #f3f5f8; }
+.hoja tr.finde > td.raro { background: var(--pronto-f); } .hoja tr.finde > td.fuera { background: var(--mal-f); }
+.hoja tr.hoy > th { background: var(--acento); } .hoja tr.hoy .dia { color: var(--texto); }
+.hoja tr.hoy > td:not(.raro):not(.fuera) { background: #fff8e6; }
+.hoja td.detalle { text-align: left; }
+.hoja td.detalle button { display: block; width: 15rem; padding: 0; text-align: left; font-weight: 500; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabla.cuadro td.escribe { padding: 0; background: #fff; box-shadow: inset 0 0 0 3px var(--primario-2); }
+.tabla td.escribe input { width: 7rem; min-height: 2.5rem; height: 2.5rem; padding: 0 .5rem; border: 0; border-radius: 0; background: transparent; text-align: right; font-weight: 700; outline: none; }
+.barra-casilla { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; gap: .5rem; padding: .7rem 1rem; padding-bottom: calc(.7rem + env(safe-area-inset-bottom)); background: #fff; border-top: 3px solid var(--primario-2); box-shadow: 0 -4px 16px rgb(0 0 0 / .18); }
+.barra-casilla > * { width: 100%; max-width: 46rem; margin: 0 auto; }
+.barra-casilla .casilla { min-height: 0; }
+.columnas dd { font-weight: 500; }
+
+.viajes-carro { min-height: 0; margin-bottom: 1rem; }
+.viajes-carro tbody th a { padding: .45rem 0; }
+.viajes-carro td, .viajes-carro thead th { padding: .3rem .7rem; }
+.libro { min-height: 0; max-height: none; margin-bottom: .8rem; }
+.libro table { width: 100%; }
+.libro thead th { padding: .5rem .6rem; font-size: .85rem; text-align: left; white-space: nowrap; }
+.libro input, .libro select { min-height: 2.9rem; padding: .2rem .5rem; border: 0; border-radius: 0; background: transparent; }
+.libro input:focus, .libro select:focus { outline: 3px solid var(--primario-2); outline-offset: -3px; background: #fff; }
+.libro .nombre-gasto input { min-width: 10.5rem; font-weight: 600; }
+.libro input.der { min-width: 6.4rem; font-weight: 700; }
+.libro input[type=date] { width: 9.5rem; } .libro select { width: 11rem; }
+.libro tr.nuevo { background: #f3f6fb; }
+.libro tr.raro { background: var(--pronto-f); } .libro tr.fuera, .libro tr.sin { background: var(--mal-f); }
+.libro td button.mini { width: 3.2rem; height: 2.9rem; margin: 0 auto; border-radius: 0; background: transparent; color: var(--primario-2); }
+.libro td button.mini img { width: 2.3rem; height: 2.7rem; border-radius: 5px; }
+.libro td button.quitar { width: 2.9rem; height: 2.9rem; color: var(--mal); font-size: 1rem; }
+.libro tr.nuevo .quitar { visibility: hidden; }
+.cuentas-viaje input { width: 9rem; min-height: 2.7rem; font-weight: 700; }
+.gasto > input[type=checkbox] { flex: none; width: 1.6rem; height: 1.6rem; min-height: 0; }
+.cuerpo h3 { margin: .8rem 0 .4rem; font-size: 1rem; }
+@media (min-width: 700px) { .pestanas { grid-template-columns: repeat(7, 1fr); } .pestanas.tres { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 700px) {
+  .pestanas:not(.tres) { display: flex; flex-wrap: wrap; } .pestanas:not(.tres) a { flex: 1 1 auto; padding-inline: .6rem; }
+  .hojas .chip { padding: .2rem .75rem; }
+  .totales.una .btn { flex: 1 1 auto; }
+  .hoja { max-height: calc(100vh - 6.5rem); max-height: calc(100dvh - 6.5rem); }
+  .hoja td button, .cuadro.hoja td button.con { min-width: 5rem; height: 2.35rem; }
+  .tabla td.escribe input { width: 6.4rem; }
+  .barra-casilla { gap: .35rem; padding: .5rem .75rem; padding-bottom: calc(.5rem + env(safe-area-inset-bottom)); }
+  .barra-casilla .botonera { margin: 0 auto; }
+  .libro .nombre-gasto input { min-width: 9.2rem; } .libro input.der { min-width: 5.6rem; }
+}
+@media print { .libro, .tabla { max-height: none; overflow: visible; box-shadow: none; } .libro tr.nuevo, .libro .quitar, .libro .mini { display: none !important; } }

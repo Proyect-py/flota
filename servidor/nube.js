@@ -117,7 +117,7 @@
 
   // ---------- Mandar y traer ----------
   // Con una ventana abierta o escribiendo no se cambia nada debajo: se espera y se junta después
-  const ocupado = () => !!$('dialog[open]') || /\/editar$/.test(location.hash) || (document.activeElement?.matches?.('#main input:not([type=search]), #main textarea, #main select') && !pantalla);
+  const ocupado = () => !!$('dialog[open], .barra-casilla') || /\/editar$/.test(location.hash) || (document.activeElement?.matches?.('#main input:not([type=search]), #main textarea, #main select') && !pantalla);
   let andando = null, otra = false, reloj = 0, espera = 0;
   const programar = (ms = 60) => { clearTimeout(reloj); reloj = setTimeout(sincronizar, ms); };
   // Del conductor solo se manda lo que él anota: lo demás (listas, mantenimientos) lo pone el servidor
@@ -239,7 +239,7 @@
 
   // ---------- Ajustes de la pantalla ----------
   // El conductor solo tiene los botones que el servidor le va a aceptar
-  const DEL_CONDUCTOR = new Set(['recibo', 'tanqueo', 'lectura', 'verRecibo', 'gastoViaje', 'zoom', 'gMes', 'gModo', 'gForma', 'gVer', 'csvCarro', 'mandarFuec', 'imprimir', 'miCarro', 'permiso', 'claveMia', 'salirCuenta']);
+  const DEL_CONDUCTOR = new Set(['recibo', 'tanqueo', 'lectura', 'verRecibo', 'gastoViaje', 'zoom', 'hoja', 'casilla', 'gastosDia', 'columnas', 'csvCarro', 'mandarFuec', 'imprimir', 'miCarro', 'permiso', 'claveMia', 'salirCuenta']);
   const SIN_NUBE = new Set(['ejemplo', 'borrarTodo', 'cambiarPerfil', 'exportar']); // eran para un solo aparato
   const renderApp = render;
   render = () => {
