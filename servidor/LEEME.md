@@ -90,7 +90,7 @@ quién queda" quita el acceso a los demás y apaga los dos. Volver a prender uno
 En Ajustes > Copias, "Traer el Excel de SIROCO o una copia": sirve el "Listado de vehículos Afiliados, detallado
 conductores", tal como se descarga. Lo lee `siroco.js` en el aparato de quien lo elige. Suma carros, papeles y conductores;
 al traerlo otra vez pone al día lo que vence después y no repite. Si un carro trae un solo conductor, ese es el activo;
-si trae varios, se elige en Carros > Conductores. Lo dudoso sale en una lista al terminar.
+si trae varios, se elige en Carros > Personas. Lo dudoso sale en una lista al terminar.
 
 ## Cómo se guarda
 

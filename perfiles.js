@@ -13,7 +13,7 @@ const misCarros = () => carrosDe(yo()).map(carro).filter(c => c && !c.retirado);
 const rutaInicio = () => grupo() === 'trabajador' ? '#/inicio' : '#/calendario';
 
 const VISTAS = {
-  empleado: ['calendario', 'carros', 'carro', 'historial', 'conductores', 'contratos', 'contrato', 'fuecs', 'fuec', 'recorridos', 'recorrido', 'avisos', 'cuentas', 'viaje', 'ajustes'],
+  empleado: ['calendario', 'carros', 'carro', 'historial', 'personas', 'conductores', 'contratos', 'contrato', 'fuecs', 'fuec', 'recorridos', 'recorrido', 'avisos', 'cuentas', 'viaje', 'ajustes'],
   trabajador: ['inicio', 'recorridos', 'recorrido', 'carro', 'viaje', 'fuec', 'ajustes'],
 };
 
@@ -67,21 +67,15 @@ function vInicio() {
     : '<p class="nada">Todos los papeles están al día.</p>'}`;
 }
 
-// ---------- Perfil y personas (dentro de Ajustes) ----------
+// ---------- Perfil (dentro de Ajustes) ----------
 function vPerfil() {
   const p = yo(), letras = [['normal', 'Normal'], ['grande', 'Grande'], ['enorme', 'Muy grande']];
   return `<h1>${puede('configurar') ? 'Ajustes' : 'Mi perfil'}</h1>
   <section class="tarjeta ajuste"><h2>¿Quién usa este aparato?</h2>
     <p class="grande">${p ? `<b>${esc(p.nombre)}</b> · ${ROLES[p.rol]}` : '<b>Gerente</b> (ve todo)'}</p>
-    <button class="btn sec" data-acc="cambiarPerfil">Cambiar de persona</button></section>
-  ${puede('configurar') ? `<section class="tarjeta ajuste"><h2>Personas de la empresa</h2>
-    <p>Conductores, monitoras, empleados y gerentes. Cada uno ve solo lo que le corresponde.</p>
-    <div class="filas">${D.personas.map(x => `<div class="fila"><div class="texto"><b>${esc(x.nombre)}</b>
-      <span>${ROLES[x.rol]}${(cs => cs.length ? ' · ' + esc(cs.map(c => c.placa).join(', ')) : '')(carrosDe(x).map(carro).filter(Boolean))}${x.telefono ? ' · ' + esc(x.telefono) : ''}</span></div>
-      <button class="btn sec chico" data-acc="persona" data-id="${x.id}">Cambiar</button></div>`).join('') || '<p class="nada">Todavía no hay personas.</p>'}</div>
-    <button class="btn" data-acc="persona">${icono('mas')} Añadir persona</button>
-    ${campo('Clave de gerente (4 números)', `<input data-aj="pin" value="${esc(D.pin || '')}" inputmode="numeric" maxlength="4">`, 'Se pide para volver a ser gerente desde el celular de otra persona.')}</section>`
-    : `<section class="tarjeta ajuste"><fieldset class="opciones"><legend>Tamaño de la letra</legend>${letras.map(([k, t]) =>
+    <button class="btn sec" data-acc="cambiarPerfil">Cambiar de persona</button>
+    ${puede('configurar') ? campo('Clave de gerente (4 números)', `<input data-aj="pin" value="${esc(D.pin || '')}" inputmode="numeric" maxlength="4">`, 'Se pide para volver a ser gerente desde el celular de otra persona.') : ''}</section>
+  ${puede('configurar') ? '' : `<section class="tarjeta ajuste"><fieldset class="opciones"><legend>Tamaño de la letra</legend>${letras.map(([k, t]) =>
       `<label class="opcion libre"><input type="radio" name="letra" data-aj="letra" value="${k}"${D.letra === k ? ' checked' : ''}><span>${t}</span></label>`).join('')}</fieldset></section>`}`;
 }
 
@@ -146,33 +140,46 @@ const insigniaLicencia = p => (s => s.k === 'ok' ? '' : `<span class="badge ${s.
 const avisosSinLicencias = avisosExtra;
 avisosExtra = () => [...avisosSinLicencias(), ...D.personas.filter(p => p.rol === 'conductor' && p.licVence).map(p => ({ p, s: estadoLicencia(p) }))
   .filter(({ p, s }) => s.k !== 'ok' && carrosDe(p).some(id => carro(id) && !carro(id).retirado))
-  .map(({ p, s }) => ({ nivel: s.k, etq: 'Conductor', titulo: `Licencia de ${p.nombre}`, texto: s.t, ir: `#/conductores/${p.id}` }))];
+  .map(({ p, s }) => ({ nivel: s.k, etq: 'Conductor', titulo: `Licencia de ${p.nombre}`, texto: s.t, ir: `#/personas/${p.id}` }))];
 
-// ---------- Pantalla Conductores: elegir los activos y ver las licencias ----------
+// ---------- Pantalla Personas: toda la gente, por lo que hace; y elegir los conductores activos ----------
+const GENTE = [['conductor', 'Conductores'], ['monitora', 'Monitoras'], ['empleado', 'Empleados de oficina'], ['gerente', 'Gerentes']];
+// Quien no configura la empresa solo ve a los conductores
+const rolesVisibles = () => puede('configurar') ? GENTE.map(([k]) => k) : ['conductor'];
+const laGente = () => D.personas.filter(p => rolesVisibles().includes(p.rol));
 const sinActivo = () => activos().filter(c => !c.conductor && conductoresDe(c).length);
-function vConductores(id) {
-  const falta = sinActivo(), uno = persona(id);
-  if (uno) return `<a class="volver" href="#/conductores">${icono('atras')} Todos los conductores</a><h1>${esc(uno.nombre)}</h1><div class="filas">${filaPersona(uno)}</div>`;
-  return `<a class="volver" href="#/carros">${icono('atras')} Todos los carros</a>
-  ${falta.length ? `<h2 class="grupo">Falta elegir el activo <small>${plural(falta.length, 'carro')}</small></h2>
-    <p class="ayuda">Toque en cada carro el conductor que lo maneja siempre. Después se puede cambiar.</p>
+function vPersonas(id) {
+  const uno = laGente().find(p => p.id === id), falta = sinActivo(), todos = laGente(), n = k => todos.filter(p => p.rol === k).length;
+  const volver = (a, t) => `<a class="volver" href="#/${a}">${icono('atras')} ${t}</a>`;
+  if (uno) return `${volver('personas', 'Todas las personas')}<h1>${esc(uno.nombre)} <small>${ROLES[uno.rol]}</small></h1><div class="filas">${filaPersona(uno)}</div>`;
+  if (id === 'falta') return `${volver('personas', 'Todas las personas')}<h1>Falta elegir el activo <small>${plural(falta.length, 'carro')}</small></h1>
+    ${falta.length ? `<p class="ayuda">Toque en cada carro el conductor que lo maneja siempre. Después se puede cambiar.</p>
     <div class="filas">${falta.map(c => `<div class="fila pronto elegir"><a href="#/carro/${c.id}/datos">${placa(c.placa)}</a><div class="chips sugeridos">${conductoresDe(c).map(x =>
-      `<button class="chip" data-acc="activar" data-id="${c.id}" data-p="${x.p.id}">${esc(x.nombre)}</button>`).join('')}</div></div>`).join('')}</div>` : ''}
-  <div class="titulo"><h1>Conductores <small>${D.personas.filter(p => p.rol === 'conductor').length}</small></h1><button class="btn" data-acc="persona">${icono('mas')} Añadir</button></div>
-  <div class="filtros"><label class="buscar">${icono('buscar')}<input type="search" data-ui="buscarC" value="${esc(ui.buscarC)}" placeholder="Buscar nombre o placa…" aria-label="Buscar"></label></div>
+      `<button class="chip" data-acc="activar" data-id="${c.id}" data-p="${x.p.id}">${esc(x.nombre)}</button>`).join('')}</div></div>`).join('')}</div>` : '<p class="nada">Listo: no falta ninguno.</p>'}`;
+  const hay = GENTE.filter(([k]) => n(k));
+  if (!n(ui.rolP)) ui.rolP = '';
+  return `${volver('carros', 'Todos los carros')}
+  <div class="titulo"><h1>Personas <small>${todos.length}</small></h1><button class="btn" data-acc="persona"${ui.rolP ? ` data-rol="${ui.rolP}"` : ''}>${icono('mas')} Añadir</button></div>
+  ${tiraSinActivo()}
+  <div class="filtros"><label class="buscar">${icono('buscar')}<input type="search" data-ui="buscarC" value="${esc(ui.buscarC)}" placeholder="Buscar nombre, teléfono o placa…" aria-label="Buscar"></label></div>
+  ${hay.length > 1 ? `<div class="chips tope" role="group" aria-label="Qué hace">${[['', 'Todos'], ...hay].map(([k, t]) =>
+    `<button class="chip" data-acc="rolP" data-v="${k}" aria-pressed="${ui.rolP === k}">${t}</button>`).join('')}</div>` : ''}
   <div id="lista">${listaPersonas()}</div>`;
 }
+const tiraSinActivo = () => (n => n ? `<a class="tira pronto siempre" href="#/personas/falta">${icono('carros')}<b>Falta elegir el conductor activo en ${plural(n, 'carro')}</b><span>Elegir</span>${icono('atras')}</a>` : '')(sinActivo().length);
 function filaPersona(p) {
-  const cs = carrosDe(p).map(carro).filter(c => c && !c.retirado), s = estadoLicencia(p);
+  const cs = carrosDe(p).map(carro).filter(c => c && !c.retirado), s = estadoLicencia(p), maneja = ['conductor', 'monitora'].includes(p.rol);
   return `<div class="fila ${p.licVence ? s.k : ''}"><div class="texto"><b>${esc(p.nombre)}</b>
-    ${cs.length ? `<span>${cs.map(c => esc(c.placa) + (mismoNombre(c.conductor, p.nombre) ? ' (activo)' : '')).join(', ')}</span>` : '<span>Sin carro</span>'}
+    ${cs.length ? `<span>${cs.map(c => esc(c.placa) + (p.rol === 'conductor' && mismoNombre(c.conductor, p.nombre) ? ' (activo)' : '')).join(', ')}</span>` : maneja ? '<span>Sin carro</span>' : ''}
     ${p.telefono ? `<a href="tel:${esc(p.telefono)}">${esc(p.telefono)}</a>` : ''}${s.k === 'ok' ? (p.licVence ? `<small>Licencia ${esc(p.licCat || '')} hasta el ${fmtFecha(p.licVence, true)}</small>` : '') : insigniaLicencia(p)}</div>
     <button class="btn sec chico" data-acc="persona" data-id="${p.id}">Cambiar</button></div>`;
 }
 function listaPersonas() {
   const q = nombrePlano(ui.buscarC);
-  const ps = D.personas.filter(p => p.rol === 'conductor' && (!q || nombrePlano([p.nombre, p.telefono, ...carrosDe(p).map(id => carro(id)?.placa)].join(' ')).includes(q))).sort((a, b) => a.nombre.localeCompare(b.nombre));
-  return ps.length ? `<div class="filas">${ps.map(filaPersona).join('')}</div>` : `<p class="nada">${q ? 'No hay conductores con esa búsqueda.' : 'Todavía no hay conductores.'}</p>`;
+  const ps = laGente().filter(p => (!ui.rolP || p.rol === ui.rolP) && (!q || nombrePlano([p.nombre, p.telefono, ...carrosDe(p).map(id => carro(id)?.placa)].join(' ')).includes(q))).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  return GENTE.map(([k, t]) => [t, ps.filter(p => p.rol === k)]).filter(([, xs]) => xs.length)
+    .map(([t, xs]) => `<h2 class="grupo">${t} <small>${xs.length}</small></h2><div class="filas">${xs.map(filaPersona).join('')}</div>`).join('')
+    || `<p class="nada">${q ? 'No hay personas con esa búsqueda.' : 'Todavía no hay personas.'}</p>`;
 }
 
 function dlgConductor(c, x) {
@@ -227,14 +234,14 @@ function dlgCambiarPerfil() {
 
 const MAS_PERSONA = [['licVence', 'La licencia vence el', 'date'], ['licCat', 'Categoría de la licencia'], ['licDesde', 'Licencia expedida el', 'date'], ['documento', 'Documento (Nº de licencia)'],
   ['telefono2', 'Otro teléfono', 'tel'], ['correo', 'Correo'], ['direccion', 'Dirección']];
-function dlgPersona(p) {
+function dlgPersona(p, rol = 'conductor') {
   const nuevo = !p;
-  p ??= { nombre: '', rol: 'conductor', telefono: '', carro: '', carros: [] };
+  p ??= { nombre: '', rol, telefono: '', carro: '', carros: [] };
   const suyos = carrosDe(p), lista = activos().sort((a, b) => suyos.includes(b.id) - suyos.includes(a.id));
   const d = dialogo(nuevo ? 'Añadir persona' : esc(p.nombre), `
     ${campo('Nombre', entrada('nombre', p.nombre, 'required'))}
     <div class="dos">
-      ${campo('¿Qué hace?', opciones('rol', Object.entries(ROLES), p.rol))}
+      ${campo('¿Qué hace?', opciones('rol', Object.entries(ROLES).filter(([k]) => rolesVisibles().includes(k)), p.rol))}
       ${campo('Teléfono', entrada('telefono', p.telefono, 'type="tel"'))}</div>
     <details class="hechos"${p.licVence ? ' open' : ''}><summary>Licencia, documento y más datos</summary><div class="dos">
       ${MAS_PERSONA.map(([k, t, tipo]) => campo(t, entrada(k, p[k], tipo ? `type="${tipo}"` : ''))).join('')}</div></details>
@@ -260,14 +267,15 @@ function dlgPersona(p) {
       }
     }]
   });
-  const rol = $('select[name=rol]', d), mostrar = () => $('.solo-carro', d).hidden = !['conductor', 'monitora'].includes(rol.value);
-  rol.addEventListener('change', mostrar);
+  const cual = $('select[name=rol]', d), mostrar = () => $('.solo-carro', d).hidden = !['conductor', 'monitora'].includes(cual.value);
+  cual.addEventListener('change', mostrar);
   mostrar();
 }
 
 Object.assign(ACC, {
   cambiarPerfil: dlgCambiarPerfil,
-  persona: ({ id }) => dlgPersona(persona(id)),
+  persona: ({ id, rol }) => dlgPersona(persona(id), rol),
+  rolP: ({ v }) => { ui.rolP = v; render(); },
   miCarro: ({ id }) => { ui.miCarro = id; render(); },
   conductor: ({ id, i }) => dlgConductor(carro(id), i === undefined ? undefined : conductoresDe(carro(id))[i]),
   activar: ({ id, p }) => { ponerActivo(carro(id), persona(p)); guardarYMostrar(`${persona(p).nombre} es el conductor activo`); },

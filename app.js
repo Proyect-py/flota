@@ -25,7 +25,7 @@ const ICONOS = {
 const icono = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[n]}</svg>`;
 
 // Estado de la pantalla (no se guarda)
-const ui = { mes: hoy().slice(0, 7), vinc: '', buscar: '', puestos: '', agrupar: 'vinculacion', tipoC: '', verTerm: false, contratoCal: '', filtros: false, buscarC: '', miCarro: '' };
+const ui = { mes: hoy().slice(0, 7), vinc: '', buscar: '', puestos: '', agrupar: 'vinculacion', tipoC: '', verTerm: false, contratoCal: '', filtros: false, buscarC: '', rolP: '', miCarro: '' };
 const despues = [];
 
 // ---------- Ayudas para formularios ----------
@@ -99,10 +99,10 @@ function render() {
   const vistas = { calendario: vCalendario, carros: vCarros, carro: () => vCarro(id, sub), avisos: vAvisos, historial: vHistorial, ajustes: () => vPerfil() + (puede('configurar') ? vAjustes() : ''),
     cuentas: () => vCuentas(id), viaje: () => vViaje(id), inicio: () => vInicio(), contratos: vContratos, contrato: () => vContrato(id),
     recorridos: () => vRecorridos(), recorrido: () => vRecorrido(id, sub),
-    fuecs: () => vFuecs(id), fuec: () => vFuec(id), conductores: () => vConductores(id) };
+    fuecs: () => vFuecs(id), fuec: () => vFuec(id), personas: () => vPersonas(id), conductores: () => vPersonas(id) }; // #/conductores: links de antes
   window.limpiarMapa?.();
   $('#main').innerHTML = (EN_CONTRATOS.includes(v) && grupo() !== 'trabajador' ? secciones(v) : '') + (vistas[v] || vCalendario)();
-  const activa = { carro: 'carros', historial: 'carros', conductores: 'carros', contrato: 'contratos', recorrido: 'recorridos', viaje: 'cuentas', fuec: 'fuecs' }[v] || v;
+  const activa = { carro: 'carros', historial: 'carros', personas: 'carros', conductores: 'carros', contrato: 'contratos', recorrido: 'recorridos', viaje: 'cuentas', fuec: 'fuecs' }[v] || v;
   window.aplicarPerfil?.();
   document.querySelectorAll('[data-v]').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === activa));
   $('.menu [data-v=contratos]').classList.toggle('dentro', EN_CONTRATOS.includes(activa));
@@ -188,7 +188,8 @@ function vacio() {
   return `<div class="vacio">${icono('carros')}<h1>Todavía no hay carros</h1>
   <p>Empiece añadiendo el primer carro de la empresa.</p>
   <button class="btn grande" data-acc="nuevoCarro">${icono('mas')} Añadir el primer carro</button>
-  <button class="btn sec" data-acc="ejemplo">Ver con carros de ejemplo</button></div>`;
+  <button class="btn sec" data-acc="ejemplo">Ver con carros de ejemplo</button>
+  <a class="btn sec" href="#/personas">Personas</a></div>`;
 }
 
 function dlgDia(id, f) {
@@ -225,7 +226,7 @@ function vCarros() {
   if (!activos().length) return vacio();
   const puestos = [...new Set(activos().map(c => c.puestos).filter(Boolean))].sort((a, b) => a - b);
   return `<div class="titulo"><h1>Carros <small>${activos().length}</small></h1>
-    <div class="botonera sin-margen"><a class="btn sec" href="#/conductores">Conductores</a><a class="btn sec" href="#/historial">${icono('historial')} Retirados (${retirados().length})</a>
+    <div class="botonera sin-margen"><a class="btn sec" href="#/personas">Personas</a><a class="btn sec" href="#/historial">${icono('historial')} Retirados (${retirados().length})</a>
     <button class="btn" data-acc="nuevoCarro">${icono('mas')} <span>Añadir<span class="solo-pc"> carro</span></span></button></div></div>
   <div class="filtros">
     <label class="buscar">${icono('buscar')}<input type="search" data-ui="buscar" value="${esc(ui.buscar)}" placeholder="Buscar placa, conductor, número…" aria-label="Buscar"></label>
@@ -237,7 +238,7 @@ function vCarros() {
       .map(([k, t]) => `<option value="${k}"${k === ui.agrupar ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
     </div></div>
   </div>
-  ${(n => n ? `<a class="tira pronto siempre" href="#/conductores">${icono('carros')}<b>Falta elegir el conductor activo en ${plural(n, 'carro')}</b><span>Elegir</span>${icono('atras')}</a>` : '')(sinActivo().length)}
+  ${tiraSinActivo()}
   <div id="lista">${listaCarros()}</div>`;
 }
 
