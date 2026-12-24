@@ -95,10 +95,10 @@ function dlgVerRecibo(c, r) {
   const linea = (t, x) => x ? `<div><dt>${t}</dt><dd>${x}</dd></div>` : '';
   dialogo(`${pesos(r.monto)} · ${esc(r.concepto)}`, `
     ${r.foto ? `<div class="visor"><img class="foto-grande" data-foto="${r.foto}" data-acc="zoom" alt="Foto del recibo. Toque para acercar"></div><p class="ayuda centro">Toque la foto para acercarla.</p>`
-      : '<p class="cartel sin-recibo">Este gasto no tiene foto del recibo.</p>'}
+      : `<p class="cartel sin-recibo">${delExcel(r) ? 'Viene del Excel de la empresa, sin foto del recibo.' : 'Este gasto no tiene foto del recibo.'}</p>`}
     <dl class="datos">${linea('Carro', esc(c.placa))}${linea('Fecha', fmtFecha(r.fecha))}${linea('Pagó', esc(nombrePago(r)))}
       ${linea('Galones', r.galones ? decimal(r.galones) + (r.lleno ? ' (tanque lleno)' : '') : '')}${linea('Kilometraje', r.km ? miles(r.km) + ' km' : '')}
-      ${linea('Viaje', v ? esc('A ' + v.destino) : '')}${linea('Nota', esc(r.nota))}${linea('Llegó por', r.origen === 'whatsapp' ? 'WhatsApp' : '')}</dl>
+      ${linea('Viaje', v ? esc('A ' + v.destino) : '')}${linea('Nota', esc(r.nota))}${linea('Llegó por', { whatsapp: 'WhatsApp', excel: 'El Excel de la empresa' }[r.origen] || '')}</dl>
     ${cerrado ? '<p class="ayuda">El viaje ya está liquidado. Para cambiar este gasto, primero hay que volver a abrir el viaje.</p>' : ''}`, null, {
     botones: cerrado ? [] : [
       { texto: r.foto ? 'Editar' : 'Editar o añadir foto', accion: () => dlgRecibo(c, r) },
@@ -114,7 +114,9 @@ function dlgVerRecibo(c, r) {
 }
 
 // ---------- Lista de gastos: cada uno con la foto de su recibo; al tocarlo se abre en grande ----------
-const mini = r => `<span class="mini">${r.foto ? `<img data-foto="${r.foto}" alt="Foto del recibo">` : `<span class="falta-foto">Sin foto</span>`}</span>`;
+// Los gastos de antes de Flota llegaron de los Excel de la empresa: nunca tuvieron foto aquí y no cuentan como pendientes
+const delExcel = r => r.origen === 'excel' && !r.foto;
+const mini = r => `<span class="mini">${r.foto ? `<img data-foto="${r.foto}" alt="Foto del recibo">` : `<span class="falta-foto">${delExcel(r) ? 'Del Excel' : 'Sin foto'}</span>`}</span>`;
 const juntar = xs => xs.filter(Boolean).join(' · ');
 
 // Dentro de un grupo de concepto sobra repetir el concepto (el título es la fecha), y dentro de un viaje, el viaje
@@ -151,7 +153,7 @@ function carpeta(c, { k, xs, nombre }, sola) {
 }
 
 function subRecibos(c) {
-  const todo = ui.gModo === 'todo', rs = gastosVistos(c), nombre = nombreMes(ui.gMes).toLowerCase(), sinFoto = rs.filter(r => !r.foto).length;
+  const todo = ui.gModo === 'todo', rs = gastosVistos(c), nombre = nombreMes(ui.gMes).toLowerCase(), sinFoto = rs.filter(r => !r.foto && !delExcel(r)).length;
   const ultimo = c.recibos.map(r => r.fecha.slice(0, 7)).filter(m => m < ui.gMes).sort().at(-1), gs = carpetas(rs);
   const chips = (acc, valor, xs) => xs.map(([k, t]) => `<button class="chip" data-acc="${acc}" data-v="${k}" aria-pressed="${valor === k}">${t}</button>`).join('');
   return `<div class="barra">
