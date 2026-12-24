@@ -147,6 +147,8 @@ export function revisarConductor(bd, cuenta, { t, id, p, borrar, fila, j }) {
 // Un FUEC ya expedido no se corrige ni se borra (Resolución 6652 de 2019, art. 10): se anula y se hace otro. Y ningún número sale dos veces.
 export function revisarFuec(bd, { id, borrar, fila, j }) {
   const { FIJO, digitos } = globalThis.NumeroFuec;
+  // La firma electrónica solo entra por la puerta del gerente (bd.firmarFuec), y una vez puesta no se quita
+  if (j && (!globalThis.Comun.igual(fila?.j.firmaE, j.firmaE) || (j.firma === 'electronica') !== !!j.firmaE || (j.firmaE && j.firmado))) no('La firma electrónica solo la pone el gerente, desde su cuenta');
   if (!fila?.j.hecho && !j?.hecho) return;
   if (borrar) no('Un FUEC expedido no se borra: se anula');
   if (fila) {

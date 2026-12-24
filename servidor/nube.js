@@ -135,6 +135,7 @@
           const de = cuenta.id, r = await api('POST', 'cambios', { ...cursor, ops: lote });
           if (cuenta?.id !== de) return;
           const malas = new Set(r.rechazos.map(x => clave(x.t, x.id)));
+          if (r.gerente) { const antes = JSON.stringify(gerenteFlota); gerenteFlota = r.gerente; if (antes !== JSON.stringify(gerenteFlota) && !ocupado() && !pantalla && /#\/fuec\//.test(location.hash)) setTimeout(render); }
           acusar(base, lote.filter(o => !malas.has(clave(o.t, o.id))));
           malas.forEach(k => devolver.add(k));
           if (r.rechazos.length) avisar(r.rechazos.length === 1 ? 'No se guardó: ' + r.rechazos[0].motivo : `${r.rechazos.length} cambios no se guardaron: ${r.rechazos[0].motivo}`);
@@ -202,6 +203,27 @@
     await sincronizar(); if (andando) await andando;
     const { id, ...j } = f, r = await api('POST', 'fuec', { id, j });
     return { ...r, f: { ...r.j, id } };
+  };
+
+  // La firma electrónica: la clave viaja al servidor, abre la llave del gerente y no se guarda
+  firmarElectronica = f => {
+    const g = f.hecho.empresa.gerente, otro = (texto, b = []) => dialogo('Firma electrónica', texto, null, { botones: b });
+    const link = { texto: 'Mandarle el link', accion: () => { compartir(`Revise y firme este FUEC en Flota, desde su cuenta (${f.hecho.placa}):`, `${location.origin}/#/fuec/${f.id}`); } };
+    if (!gerenteFlota?.hay) return otro(cuenta.admin ? `<p>Primero diga cuál cuenta es la de <b>${esc(g)}</b>. Solo esa cuenta podrá firmar.</p><p class="ayuda">En Ajustes, "Quién puede entrar": toque "Cambiar" en su cuenta y luego "Es el gerente: puede firmar los FUEC".</p>`
+      : `<p>Todavía no se ha dicho cuál cuenta es la de <b>${esc(g)}</b>. Pídaselo a quien administra Flota.</p>`, cuenta.admin ? [{ texto: 'Ir a Ajustes', accion: () => { location.hash = '#/ajustes'; } }] : []);
+    if (!gerenteFlota.soy) return otro(`<p>Solo la puede poner <b>${esc(g)}</b>, desde su propia cuenta y con su clave. Nadie más puede firmar por el gerente.</p>`, [link]);
+    dialogo('Firmar este FUEC', `<p>Revise la hoja antes de firmar. Al escribir su clave queda firmado por usted, con la fecha y un código que muestra si alguien cambia algo.</p>
+      ${verClave('clave', 'Su clave de Flota', 'current-password')}
+      <p class="ayuda">Es una firma electrónica (Ley 527 de 1999). La norma del FUEC habla de "firmas digitales" y el Ministerio no ha dicho si acepta esta. El espacio queda libre por si también la quiere firmar a mano.</p>`,
+      async v => {
+        try {
+          await sincronizar();
+          const { j } = await api('POST', 'fuec/firmar', { id: f.id, clave: v.clave }), x = fuec(f.id), k = clave('fuecs', f.id), b = base.get(k);
+          if (b) base.set(k, { ...b, j: structuredClone(j) }); // lo que firmó el servidor ya es lo de todos
+          if (x) { Object.assign(x, { firma: j.firma, firmado: j.firmado, firmaE: j.firmaE, archivo: '' }); await guardarPdf(x).catch(() => { }); }
+          guardarYMostrar('Firmado');
+        } catch (e) { avisar(e.message); return false; }
+      }, { guardar: 'Firmar' });
   };
 
   // ---------- Fotos y PDF ----------
@@ -289,8 +311,8 @@
     try { gente = await api('GET', 'cuentas'); } catch (e) { if ($('#quien-entra')) $('#quien-entra .nada').textContent = e.message; return; }
     const x = $('#quien-entra'); if (!x) return;
     const adm = cuenta.admin, visto = c => c.vista ? `Entró por última vez el ${fmtFecha(iso(new Date(c.vista)))}` : 'No ha vuelto a entrar';
-    const fila = c => `<div class="fila cuenta-fila${c.activa ? '' : ' sin'}"><div class="texto"><b>${esc(c.nombre)}</b><span>${c.rol === 'conductor' ? `Conductor · ${c.placa ? esc(c.placa) : 'sin carro asignado'}` : c.admin ? 'Familia, administra' : 'Familia'} · ${esc(c.celular)}</span>
-      <small>${c.activa ? visto(c) : 'Sin acceso'}</small></div>${c.id !== cuenta.id && (adm || (!c.admin && c.activa)) ? `<button class="btn sec chico" data-acc="unaCuenta" data-id="${c.id}">Cambiar</button>` : ''}</div>`;
+    const fila = c => `<div class="fila cuenta-fila${c.activa ? '' : ' sin'}"><div class="texto"><b>${esc(c.nombre)}</b><span>${c.rol === 'conductor' ? `Conductor · ${c.placa ? esc(c.placa) : 'sin carro asignado'}` : gente.gerente === c.id ? 'Gerente, firma los FUEC' : c.admin ? 'Familia, administra' : 'Familia'} · ${esc(c.celular)}</span>
+      <small>${c.activa ? visto(c) : 'Sin acceso'}</small></div>${(adm || (c.id !== cuenta.id && !c.admin && c.activa)) ? `<button class="btn sec chico" data-acc="unaCuenta" data-id="${c.id}">Cambiar</button>` : ''}</div>`;
     const link = (tipo, titulo, ayuda) => { const e = gente.registro[tipo]; return `<div class="link-registro"><div class="texto"><b>${titulo}</b><br><small>${e.abierto ? ayuda : 'Apagado: nadie puede crear cuenta'}</small></div>
       ${e.abierto ? `<button class="btn chico" data-acc="mandarLink" data-tipo="${tipo}">Mandar link</button><button class="btn sec chico" data-acc="registro" data-tipo="${tipo}">Apagar</button>` : `<button class="btn sec chico" data-acc="registro" data-tipo="${tipo}" data-abrir="1">Prender</button>`}</div>`; };
     x.innerHTML = `<h2>Quién puede entrar</h2><div class="filas">${gente.cuentas.map(fila).join('')}</div>
@@ -338,6 +360,9 @@
         dialogo(`¿Cuál conductor es ${esc(c.nombre)}?`, `<p>Su cuenta queda con los carros y la licencia del que elija. Verá los papeles de esos carros.</p>${campo('Conductor', opciones('p', [['', 'Elija'], ...sueltos.map(p => [p.id, p.nombre])], igualito?.id || ''))}`,
           v => { if (!v.p) return avisar('Elija el conductor'), false; unirPersonas(persona(c.persona), persona(v.p)); guardarYMostrar('Listo'); });
       }); } });
+      if (cuenta.admin && c.rol === 'familia' && c.activa) b.push(gente.gerente === c.id ? { texto: 'Que ya no firme los FUEC', accion: hacer('no-gerente', 'Listo') } : { texto: 'Es el gerente: puede firmar los FUEC', accion: async () => {
+        if (await confirmar(`¿${esc(c.nombre)} (${esc(c.celular)}) es ${esc(D.fuecEmpresa.gerente || 'el gerente')}? Solo esa cuenta va a poder firmar los FUEC, con su propia clave.`, 'Sí, es el gerente')) hacer('gerente', 'Ya puede firmar desde su cuenta')();
+      } });
       if (cuenta.admin && c.id !== cuenta.id) {
         if (c.rol === 'familia' && c.activa) b.push(c.admin ? { texto: 'Que ya no administre', accion: hacer('no-admin', 'Listo') } : { texto: 'Que también administre', accion: hacer('admin', 'Listo') });
         b.push(c.activa ? { texto: 'Quitarle el acceso', clase: 'peligro-sec', accion: hacer('quitar', 'Ya no puede entrar') } : { texto: 'Devolverle el acceso', accion: hacer('devolver', 'Ya puede entrar') });
@@ -368,6 +393,7 @@
         dudas.push(...x.dudas);
       }
       const partes = PARTES.filter(([k]) => total[k]).map(([k, ...t]) => plural(total[k], ...t));
+      if (total.empresa) partes.push('los datos de la empresa para el FUEC');
       if (igual(prueba, JSON.parse(JSON.stringify(D)))) return avisar('Todo lo de ese archivo ya está en Flota');
       if (!await confirmar(`Se ${partes.length ? 'suman ' + partes.join(', ') : 'completan algunos datos'}. Lo que ya está no se borra. ¿Seguir?`, 'Sí, traer')) return;
       for (const [i, f] of fs.entries()) {

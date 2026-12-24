@@ -15,6 +15,9 @@ function turno(fn) {
 }
 const calcular = (clave, sal, n, r, p) => turno(() => derivar(clave.normalize('NFKC'), sal, 32, { N: n, r, p, maxmem: 256 * n * r }));
 
+// Llave para cifrar algo que solo se abre con la clave de esa persona
+export const derivarLlave = (clave, sal) => calcular(clave, sal, N, R, P);
+
 export async function cifrar(clave) {
   const sal = randomBytes(16);
   return ['scrypt', N, R, P, sal.toString('base64url'), (await calcular(clave, sal, N, R, P)).toString('base64url')].join('$');

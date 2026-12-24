@@ -129,7 +129,7 @@ globalThis.Comun = (() => {
   // ---------- Traer lo que alguien tenía guardado en su celular, sin repetir lo que ya está ----------
   const plano = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9ÁÉÍÓÚÑ]/g, '');
   function juntar(D, copia, inicial) {
-    const n = { carros: 0, personas: 0, recibos: 0, marcas: 0, papeles: 0, contratos: 0, viajes: 0, fuecs: 0, dias: 0 }, ids = {}, fotos = new Set();
+    const n = { carros: 0, personas: 0, recibos: 0, marcas: 0, papeles: 0, contratos: 0, viajes: 0, fuecs: 0, dias: 0, empresa: 0 }, ids = {}, fotos = new Set();
     copia = structuredClone(copia);
     const idDe = x => ids[x] || x || '';
     const vacio = x => x === '' || x == null || (Array.isArray(x) && !x.length);
@@ -155,10 +155,12 @@ globalThis.Comun = (() => {
     for (const k of ['vinculaciones', 'plantilla', 'tiposContrato', 'conceptos']) if (Array.isArray(copia[k])) D[k] = [...new Set([...D[k], ...copia[k]])];
     D.avisosPapel = { ...copia.avisosPapel, ...D.avisosPapel };
     D.guia = { ...copia.guia, ...D.guia };
-    // Los datos de la empresa para el FUEC llegan completos o no llegan. Los logos viejos iban dentro de los datos: se vuelven a subir
-    if (!D.fuecEmpresa?.razon && copia.fuecEmpresa?.razon && !copia.fuecEmpresa.ejemplo) {
-      D.fuecEmpresa = copia.fuecEmpresa;
-      for (const k of ['logo', 'logoMin']) if (D.fuecEmpresa[k]?.clave) fotos.add(D.fuecEmpresa[k].clave); else delete D.fuecEmpresa[k];
+    // Datos de la empresa para el FUEC: solo se llena lo que falta. Los logos viejos iban dentro de los datos: se vuelven a subir
+    if (copia.fuecEmpresa?.razon && !copia.fuecEmpresa.ejemplo) {
+      const e = copia.fuecEmpresa, d = { ...(D.fuecEmpresa?.ejemplo ? {} : D.fuecEmpresa) };
+      for (const k of ['logo', 'logoMin']) if (!e[k]?.clave) delete e[k]; else if (!d[k]) fotos.add(e[k].clave);
+      rellenar(d, e);
+      if (!igual(d, D.fuecEmpresa || {})) { D.fuecEmpresa = d; n.empresa = 1; }
     }
 
     // Las bombas, contratos y viajes van primero porque los recibos los nombran

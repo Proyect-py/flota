@@ -5,6 +5,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { abrirBase, huella, azar, nuevoId } from './base.mjs';
+import { abrirLlave, crearLlaves, cambiarClave } from './firma.mjs';
 import { cifrar, comprobar, claveFloja, celularLimpio, Limite } from './contrasenas.mjs';
 import { puedeLeerArchivo, puedeCambiarArchivo, esId, carrosDeCuenta, Rechazo } from './permisos.mjs';
 
@@ -43,7 +44,7 @@ self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c =>
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.includes('/api/')) return;
+  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.includes('/api/') || u.pathname === '/comprobar') return;
   e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) { const c = r.clone(); caches.open(VERSION).then(x => x.put(e.request, c)); } return r; })
     .catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
@@ -82,7 +83,26 @@ export function escribirCopia(bd, destino) {
 const firma = b => b.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) ? 'image/jpeg' : b.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) ? 'image/png'
   : b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP' ? 'image/webp' : b.subarray(0, 5).toString('latin1') === '%PDF-' ? 'application/pdf' : '';
 
-export function crearServidor({ carpeta, avisar = console.log }) {
+// ---------- Página pública para comprobar un FUEC ----------
+const limpio = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const fechaLarga = s => new Date(s + 'T12:00Z').toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const fechaHora = s => new Date(s).toLocaleString('es-CO', { dateStyle: 'long', timeStyle: 'short', timeZone: 'America/Bogota' });
+const huellaCorta = h => h.slice(0, 16).toUpperCase().match(/.{4}/g).join(' ');
+const COMPROBAR = { vigente: ['bien', 'Este FUEC es auténtico y está vigente'], futuro: ['ojo', 'Este FUEC es auténtico, pero todavía no empieza'], vencido: ['mal', 'Este FUEC es auténtico, pero ya se venció'],
+  cambiado: ['mal', 'Cuidado: los datos no coinciden con lo que firmó el gerente. No acepte este FUEC'],
+  anulado: ['mal', 'Este FUEC fue anulado por la empresa: no sirve'], ejemplo: ['mal', 'Este FUEC es un ejemplo: no sirve'], nada: ['mal', 'Ningún FUEC tiene ese código'], espere: ['ojo', 'Demasiados intentos. Espere unos minutos y vuelva a probar'] };
+function paginaComprobar(codigo, f, espere) {
+  const [clase, texto] = COMPROBAR[espere ? 'espere' : f ? f.estado : 'nada'], num = f && [[0, 3], [3, 7], [7, 9], [9, 13], [13, 17], [17]].map(x => f.numero.slice(...x)).join(' ');
+  const dato = (t, v) => `<div><dt>${t}</dt><dd>${limpio(v)}</dd></div>`;
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Comprobar un FUEC</title>
+<style>body{margin:0;background:#f1f3f7;color:#111827;font:18px/1.45 system-ui,sans-serif}main{max-width:32rem;margin:0 auto;padding:1.2rem}h1{font-size:1.4rem}p.e{padding:1rem;border-radius:12px;font-size:1.25rem;font-weight:700}.bien{background:#dcfce7;color:#166534}.ojo{background:#fef3c7;color:#854d0e}.mal{background:#fee2e2;color:#b91c1c}
+dl{background:#fff;border-radius:12px;padding:.4rem 1rem;margin:1rem 0}dl div{padding:.55rem 0;border-bottom:1px solid #e5e7eb}dl div:last-child{border:0}dt{color:#4b5563;font-size:.9rem}dd{margin:0;font-weight:650}label{display:block;font-weight:650}input,button{font:inherit;width:100%;box-sizing:border-box;padding:.75rem;border-radius:10px;border:1px solid #94a3b8;margin:.4rem 0}input{text-transform:uppercase}button{background:#16305c;color:#fff;border:0;font-weight:700}</style></head>
+<body><main><h1>Comprobar un FUEC</h1>${codigo ? `<p class="e ${clase}">${texto}</p>` : ''}
+${f ? `<dl>${dato('Número', num)}${dato('Empresa', f.empresa)}${dato('Placa', f.placa)}${dato('Sirve desde', fechaLarga(f.desde))}${dato('Hasta', fechaLarga(f.hasta))}${f.firma?.bien ? dato('Firmado electrónicamente por', f.firma.nombre) + dato('Fecha de la firma', fechaHora(f.firma.cuando)) + dato('Huella de lo firmado', huellaCorta(f.firma.huella)) : f.firma ? '' : dato('Firma', 'No tiene firma electrónica. En el papel debe ir la firma del gerente')}</dl><p>Compare estos datos con los del papel. Si alguno no es igual, el papel fue cambiado.</p>` : ''}
+<form action="/comprobar" method="get"><label>${f ? 'Comprobar otro' : 'Código que trae el FUEC'}<input name="c" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="10 letras y números" required></label><button>Comprobar</button></form></main></body></html>`;
+}
+
+export function crearServidor({ carpeta, avisar = console.log, sitio = '' }) {
   const bd = abrirBase(carpeta), { q, tx, ajuste } = bd, estaticos = archivosApp();
   for (const f of fs.readdirSync(carpeta)) if (/^copia-.*\.tmp$/.test(f)) fs.rmSync(path.join(carpeta, f)); // de una copia que se cortó
   bd.mantenimiento();
@@ -91,7 +111,7 @@ export function crearServidor({ carpeta, avisar = console.log }) {
 
   const lim = {
     ip: new Limite(40, 15 * MIN), cuentaIp: new Limite(8, 15 * MIN), cuenta: new Limite(60, 60 * MIN), token: new Limite(60, 15 * MIN),
-    registro: new Limite(20, 60 * MIN), registros: new Limite(150, 24 * 60 * MIN), cambios: new Limite(240, MIN), subir: new Limite(150, 24 * 60 * MIN), clave: new Limite(10, 60 * MIN),
+    comprobar: new Limite(30, 15 * MIN), registro: new Limite(20, 60 * MIN), registros: new Limite(150, 24 * 60 * MIN), cambios: new Limite(240, MIN), subir: new Limite(150, 24 * 60 * MIN), clave: new Limite(10, 60 * MIN),
   };
   const DEMASIADO = 'Demasiados intentos. Espere unos minutos y vuelva a probar';
 
@@ -195,6 +215,7 @@ export function crearServidor({ carpeta, avisar = console.log }) {
         if (!q('DELETE FROM cambios_clave WHERE hash = ?').run(huella(d.token)).changes) falla(410, 'Ese link ya se usó');
         q('UPDATE cuentas SET clave = ? WHERE id = ?').run(cifrada, c.id);
         q('DELETE FROM sesiones WHERE cuenta = ?').run(c.id);
+        bd.apagarFirma(c.id);
       });
       abrirSesion(res, c.id);
       return { cuenta: publica(c) };
@@ -206,8 +227,8 @@ export function crearServidor({ carpeta, avisar = console.log }) {
       if (!lim.clave.pasa(c.id)) falla(429, DEMASIADO);
       if (!await comprobar(String(d.actual ?? '').slice(0, 200), c.clave)) falla(400, 'La clave actual no es esa');
       const mal = claveFloja(d.clave, c.celular, c.nombre); if (mal) falla(400, mal);
-      const cifrada = await cifrar(d.clave);
-      tx(() => { q('UPDATE cuentas SET clave = ? WHERE id = ?').run(cifrada, c.id); q('DELETE FROM sesiones WHERE cuenta = ? AND hash <> ?').run(c.id, c.sesion); q('DELETE FROM cambios_clave WHERE cuenta = ?').run(c.id); });
+      const cifrada = await cifrar(d.clave), ll = bd.llaveDe(c.id), privada = ll && await cambiarClave(ll.privada, String(d.actual), d.clave);
+      tx(() => { if (ll) q('UPDATE llaves SET privada = ? WHERE publica = ?').run(privada, ll.publica); q('UPDATE cuentas SET clave = ? WHERE id = ?').run(cifrada, c.id); q('DELETE FROM sesiones WHERE cuenta = ? AND hash <> ?').run(c.id, c.sesion); q('DELETE FROM cambios_clave WHERE cuenta = ?').run(c.id); });
       return {};
     },
     'POST /api/cambios': async (req, res) => {
@@ -217,13 +238,34 @@ export function crearServidor({ carpeta, avisar = console.log }) {
       if (!Array.isArray(ops) || ops.length > 1000) falla(400, 'Pedido no válido');
       // Mientras llegaba el pedido pudieron quitarle el acceso
       const ahora = sesion(req, res), r = ops.length ? bd.aplicar(ahora, ops) : { rechazos: [], choques: 0 };
-      return { ...r, ...bd.novedades(ahora, { rev: +d.rev || 0, epoca: String(d.epoca || ''), h: String(d.h || '') }) };
+      const g = ahora.rol === 'familia' ? bd.gerente() : null;
+      return { ...r, ...(ahora.rol === 'familia' && { gerente: { hay: !!g, soy: g?.cuenta === ahora.id } }), ...bd.novedades(ahora, { rev: +d.rev || 0, epoca: String(d.epoca || ''), h: String(d.h || '') }) };
     },
     'POST /api/fuec': async (req, res) => {
       const c = sesion(req, res); familia(c);
       if (!lim.cambios.pasa(c.id)) falla(429, DEMASIADO);
       const d = await json(req, 100_000), ahora = sesion(req, res); familia(ahora);
-      try { return bd.expedirFuec(ahora, d); } catch (e) { if (e instanceof Rechazo) falla(409, e.message); throw e; }
+      // La dirección que va en el QR: la pública de Flota, o la que está usando quien lo expide
+      const de = String(req.headers.origin || ''), publico = [sitio, de].find(x => /^https:\/\/[\w.-]+(:\d+)?$/.test(x)) || '';
+      try { return bd.expedirFuec(ahora, d, publico); } catch (e) { if (e instanceof Rechazo) falla(409, e.message); throw e; }
+    },
+    // Firma el gerente, desde su cuenta y escribiendo su clave otra vez. La primera vez se crean sus llaves
+    'POST /api/fuec/firmar': async (req, res) => {
+      const c = sesion(req, res); familia(c);
+      const d = await json(req), clave = String(d.clave ?? '').slice(0, 200), NO = 'Solo el gerente puede firmar, desde su propia cuenta';
+      if (bd.gerente()?.cuenta !== c.id) falla(403, NO);
+      if (!lim.clave.pasa(c.id)) falla(429, DEMASIADO);
+      if (!await comprobar(clave, c.clave)) falla(400, 'Esa no es su clave');
+      lim.clave.quitar(c.id);
+      let ll = bd.llaveDe(c.id);
+      if (!ll) {
+        const n = await crearLlaves(clave);
+        tx(() => { const g = bd.gerente(); if (g?.cuenta === c.id && !bd.llaveDe(c.id)) q('INSERT INTO llaves VALUES (?, ?, ?, ?, 1, ?)').run(n.publica, c.id, g.nombre, n.privada, Date.now()); });
+        ll = bd.llaveDe(c.id) || falla(403, NO);
+      }
+      const llave = await abrirLlave(ll.privada, clave), ahora = sesion(req, res); familia(ahora);
+      if (ahora.clave !== c.clave) falla(401, 'Cambió la clave. Vuelva a intentar');
+      try { return bd.firmarFuec(ahora, String(d.id), llave, ll.publica); } catch (e) { if (e instanceof Rechazo) falla(409, e.message); throw e; }
     },
     // ---------- Quién puede entrar ----------
     'GET /api/cuentas': (req, res) => {
@@ -231,7 +273,7 @@ export function crearServidor({ carpeta, avisar = console.log }) {
       return {
         cuentas: q('SELECT * FROM cuentas ORDER BY rol DESC, creada').all().map(x => ({ ...publica(x), activa: !!x.activa, creada: x.creada, vista: x.vista, placa: x.rol === 'conductor' ? carrosDeCuenta(bd, x).carros.map(c => c.j.placa).join(', ') : undefined })),
         registro: Object.fromEntries(q("SELECT * FROM enlaces WHERE tipo <> 'dueño'").all().map(e => [e.tipo, { abierto: !!e.abierto, ...(c.admin && { token: e.token }) }])),
-        ...(c.admin && { copia: +ajuste('copia') || 0 }),
+        ...(c.admin && { copia: +ajuste('copia') || 0 }), gerente: bd.gerente()?.cuenta || '',
       };
     },
     'POST /api/cuentas': async (req, res) => {
@@ -248,6 +290,8 @@ export function crearServidor({ carpeta, avisar = console.log }) {
       else if (d.accion === 'devolver') q('UPDATE cuentas SET activa = 1 WHERE id = ?').run(c.id);
       else if (d.accion === 'admin') { if (c.rol !== 'familia' || !c.activa) falla(400, 'Solo alguien de la familia puede administrar'); q('UPDATE cuentas SET admin = 1 WHERE id = ?').run(c.id); }
       else if (d.accion === 'no-admin') { if (!otros) falla(400, 'Tiene que quedar alguien que administre'); q('UPDATE cuentas SET admin = 0 WHERE id = ?').run(c.id); }
+      else if (d.accion === 'gerente') { if (c.rol !== 'familia' || !c.activa) falla(400, 'Tiene que ser una cuenta de la familia con acceso'); try { tx(() => bd.ponerGerente(yo.id, c.id)); } catch (e) { if (e instanceof Rechazo) falla(400, e.message); throw e; } }
+      else if (d.accion === 'no-gerente') tx(() => bd.apagarFirma(c.id));
       else falla(400, 'Pedido no válido');
       return {};
     },
@@ -322,6 +366,15 @@ export function crearServidor({ carpeta, avisar = console.log }) {
         const k = /^\/api\/archivos\/([^/]+)$/.exec(url)?.[1];
         const r = k ? await archivo(req, res, k) : Object.hasOwn(rutas, `${req.method} ${url}`) ? await rutas[`${req.method} ${url}`](req, res) : falla(404, 'No existe');
         return r === undefined || res.headersSent || k && req.method === 'GET' ? undefined : enviar(200, r);
+      }
+      // Sin cuenta: quien tenga el papel en la mano mira si es de verdad. Solo se cuentan los códigos que no existen
+      if (url === '/comprobar') {
+        if (!['GET', 'HEAD'].includes(req.method)) falla(405, 'Pedido no válido');
+        const c = String(new URL(req.url, 'http://x').searchParams.get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20), ip = ipDe(req), espere = !!c && lim.comprobar.lleno(ip), f = c && !espere ? bd.comprobarFuec(c) : null;
+        if (c && !f && !espere) lim.comprobar.sumar(ip);
+        const b = Buffer.from(paginaComprobar(c, f, espere));
+        res.writeHead(espere ? 429 : c && !f ? 404 : 200, { 'Content-Type': TIPOS['.html'], 'Content-Length': b.length });
+        return res.end(req.method === 'HEAD' ? undefined : b);
       }
       const a = estaticos.get(url);
       if (!a || !['GET', 'HEAD'].includes(req.method)) falla(404, 'No existe');

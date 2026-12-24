@@ -2,7 +2,9 @@
 // Expedir el FUEC (Formato Único de Extracto del Contrato) desde Flota.
 // Norma: Resolución 6652 de 2019 del Ministerio de Transporte (contenido art. 3, número art. 4, firma arts. 7 y 8, ficha técnica).
 // Va impreso y firmado por el gerente de la empresa habilitada, y no puede durar más que el contrato.
-// Flota nunca firma: deja el espacio (firma a mano) o recibe el PDF que el gerente ya firmó con su certificado (firma digital).
+// El código QR sirve para comprobar el FUEC en la página pública del servidor (/comprobar). No es una firma.
+// Flota nunca firma sola. El gerente firma a mano, o desde su cuenta con su clave (firma electrónica, servidor/firma.mjs),
+// o sube el PDF que firmó con su certificado (firma digital).
 // Cuando el Ministerio ponga a funcionar el FUEC electrónico del RUNT, desde aquí ya no se podrán expedir.
 
 Object.assign(ui, { fuec: null, hojaGrande: false });
@@ -33,6 +35,7 @@ const siguienteFuec = k => NumeroFuec.siguiente(prefijoDe(k), k.id, k.fuec?.ulti
 const verNumero = n => [n.slice(0, 3), n.slice(3, 7), n.slice(7, 9), n.slice(9, 13), n.slice(13, 17), n.slice(17)].join(' ');
 
 // Sin servidor el número sale de este aparato. Con cuentas, nube.js lo cambia por el del servidor, que nunca lo repite
+let gerenteFlota = null, firmarElectronica = null; // los pone nube.js: { hay, soy } y la ventana para firmar
 let pedirNumeroFuec = async f => {
   const k = contrato(f.contrato), n = siguienteFuec(k), numero = NumeroFuec.armar(prefijoDe(k), n);
   if (D.fuecs.some(x => digitos(x.numero) === numero)) throw new Error('Ese número ya se usó. Revise el número del contrato');
@@ -196,6 +199,7 @@ function revisionFuec(b) {
     : '<div class="filas"><div class="fila ok"><div class="texto"><b>Todo está completo y los papeles están al día</b></div></div></div>'}`;
 }
 
+const verificar = f => f.hecho.codigo && f.hecho.sitio ? `${f.hecho.sitio}/comprobar?c=${f.hecho.codigo}` : '';
 const hojaFuec = f => `<div class="hoja-fuec${ui.hojaGrande ? ' grande' : ''}" data-hoja="${f.id}">${svgFuec(f)}</div>
   <button class="btn sec chico" data-acc="acercarHoja">${ui.hojaGrande ? 'Ver la hoja completa' : 'Acercar'}</button>`;
 // Los logos están guardados aparte: cuando llegan se vuelve a dibujar la hoja
@@ -204,7 +208,7 @@ const pintarHoja = f => logosDe(f).then(faltaba => { if (faltaba) document.query
 // Un FUEC expedido en Flota
 function vFuecHecho(f) {
   const s = estadoFuec(f), c = carro(f.carro), k = contrato(f.contrato), u = c && !c.retirado && !f.anulado && unidades(c).find(u => u.f === f && u.avisar);
-  despues.push(() => pintarHoja(f));
+  despues.push(() => { pintarHoja(f); if (!f.archivo) guardarPdf(f).then(guardar).catch(() => { }); }); // si se cayó la señal al expedir o al firmar, el PDF se hace ahora
   return `<a class="volver" href="#/fuecs">${icono('atras')} Todos los FUEC</a>
   <div class="cabecera-carro">${placa(f.hecho.placa, true)}<div><h1>${esc(k?.nombre || f.hecho.nombreContrato)}</h1><p><span class="badge ${s.k}">${s.t}</span></p></div></div>
   ${f.anulado ? `<div class="aviso-retirado">Anulado el ${fmtFecha(f.anulado.fecha)}: ${esc(f.anulado.motivo)}</div>` : ''}
@@ -212,21 +216,29 @@ function vFuecHecho(f) {
     <button class="btn sec" data-acc="cerrarFuec" data-id="${f.id}">Ya no necesita otro</button></div></div>` : f.cerrado ? `<div class="botonera"><button class="btn sec" data-acc="cerrarFuec" data-id="${f.id}">Volver a avisar</button></div>` : ''}
   ${f.anulado ? '' : `${firmaFuec(f)}
   <div class="botones-grandes"><button class="btn grande" data-acc="imprimirFuec" data-id="${f.id}">Imprimir original y copia</button>
-    <button class="btn grande sec" data-acc="mandarFuec" data-id="${f.id}">${f.firmado ? 'Mandar el firmado' : 'Mandar el PDF'}</button></div>`}
+    <button class="btn grande sec" data-acc="mandarFuec" data-id="${f.id}">${f.firmado ? 'Mandar el firmado' : 'Mandar el PDF'}</button></div>
+  <p class="ayuda">Son dos hojas por juego: el FUEC y cómo se arma su número. Se pueden imprimir por las dos caras.</p>`}
   ${hojaFuec(f)}
-  <dl class="datos"><div><dt>Número</dt><dd>${verNumero(f.numero)}</dd></div><div><dt>Expedido el</dt><dd>${fmtFecha(f.creado, true)}</dd></div></dl>
+  <dl class="datos"><div><dt>Número</dt><dd>${verNumero(f.numero)}</dd></div><div><dt>Expedido el</dt><dd>${fmtFecha(f.creado, true)}</dd></div>${f.hecho.codigo ? `<div><dt>Código para comprobarlo</dt><dd>${esc(f.hecho.codigo)}</dd></div>` : ''}</dl>
+  ${verificar(f) ? `<p><a href="${esc(verificar(f))}" target="_blank" rel="noopener">Ver lo que sale al escanear el código QR</a></p>` : ''}
+  <details class="hechos"><summary>Hoja 2: cómo se arma el número</summary><div class="hoja-fuec">${svgInstructivo(f)}</div></details>
   <div class="botonera"><button class="btn sec" data-acc="repetirFuec" data-id="${f.id}">Hacer otro igual</button>
     ${f.anulado ? '' : `<button class="btn peligro-sec" data-acc="anularFuec" data-id="${f.id}">Anular</button>`}</div>
   <p class="ayuda">Un FUEC no se puede corregir ni tachar. Si cambia el carro, el conductor o las fechas, haga otro.</p>`;
 }
 
 // ---------- La firma: siempre la pone el gerente, nunca Flota ----------
+const fechaHora = s => new Date(s).toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' }).replace(/[\u202f\u00a0]/g, ' ');
+const huellaCorta = h => h.slice(0, 16).toUpperCase().match(/.{4}/g).join(' ');
 function firmaFuec(f) {
   const quitar = `<button class="btn sec chico" data-acc="firmaFuec" data-id="${f.id}" data-v="">Quitar</button>`;
+  if (f.firmaE) return `<div class="cartel firmado"><p>✓ Firmado electrónicamente por ${esc(f.firmaE.nombre)}</p><p class="porque">${fechaHora(f.firmaE.cuando)}, desde la cuenta de ${esc(f.firmaE.usuario)}. Imprímalo: el conductor lo lleva en papel.</p></div>`;
   if (f.firma === 'digital') return `<div class="cartel firmado"><p>✓ Trae firma digital</p><p class="porque">Imprímalo para el carro. Si quiere comprobar el certificado, abra el PDF en Adobe Reader.</p><div class="botonera sin-margen"><button class="btn sec chico" data-acc="verFirmado" data-id="${f.id}">Abrir el firmado</button>${quitar}</div></div>`;
   if (f.firma === 'mano') return `<div class="cartel firmado"><p>✓ Firmado a mano por el gerente</p><p class="porque">El original va en el carro y la copia se guarda en la empresa.</p><div class="botonera sin-margen">${f.firmado ? `<button class="btn sec chico" data-acc="verFirmado" data-id="${f.id}">Ver la copia firmada</button>` : ''}${quitar}</div></div>`;
   return `<div class="cartel ojo"><p>Falta la firma de ${esc(f.hecho.empresa.gerente || 'el gerente')}</p>
-    <div class="botonera sin-margen"><button class="btn" data-acc="firmarFuec" data-id="${f.id}" data-v="mano">Firma a mano</button><button class="btn sec" data-acc="firmarFuec" data-id="${f.id}" data-v="digital">Firma digital</button></div></div>`;
+    <div class="botonera sin-margen"><button class="btn" data-acc="firmarFuec" data-id="${f.id}" data-v="mano">Firma a mano</button>
+    ${firmarElectronica ? `<button class="btn sec" data-acc="firmarFuec" data-id="${f.id}" data-v="electronica">Firma electrónica</button>` : ''}
+    <button class="btn sec" data-acc="firmarFuec" data-id="${f.id}" data-v="digital">PDF con certificado</button></div></div>`;
 }
 
 // Un PDF firmado trae la firma en un campo /Sig con su /ByteRange. Aquí solo se ve si la trae, no si el certificado es bueno
@@ -237,12 +249,12 @@ async function mirarPdf(archivo, numero) {
 
 function dlgFirma(f, como) {
   const mano = como === 'mano';
-  dialogo(mano ? 'Firma a mano' : 'Firma digital', mano ? `
+  dialogo(mano ? 'Firma a mano' : 'PDF con certificado digital', mano ? `
     <ol class="entrega"><li>Imprima el original y la copia.</li><li>El gerente firma los dos.</li><li>El original va en el carro. La copia se guarda en la empresa.</li></ol>
     <div class="botonera"><button type="button" class="btn sec" data-acc="imprimirFuec" data-id="${f.id}">Imprimir</button></div>
     <label class="subir-foto">${icono('camara')}<span class="nombre-archivo">Foto de la copia firmada (opcional)</span><input type="file" name="archivo" accept="image/*,application/pdf"></label>` : `
     <ol class="entrega"><li>Mándele este PDF al gerente.</li><li>El gerente lo firma con su certificado de firma digital, en el programa de la entidad que se lo dio.</li><li>Suba aquí el PDF firmado.</li></ol>
-    <p class="ayuda">Una foto o imagen de la firma no es una firma digital. La norma pide la que tiene certificado (Ley 527 de 1999).</p>
+    <p class="ayuda">Una foto o imagen de la firma no sirve como firma digital.</p>
     <div class="botonera"><button type="button" class="btn sec" data-acc="mandarFuec" data-id="${f.id}">Mandar el PDF</button></div>
     <label class="subir-foto">${icono('camara')}<span class="nombre-archivo">Subir el PDF firmado</span><input type="file" name="archivo" accept="application/pdf"></label>`,
     async v => {
@@ -451,7 +463,7 @@ function dibujoFuec(fuec, sello = '', t = 10) {
   const centro = (s, t, extra = {}) => { y += t * alto; texto(s, HOJA[0] / 2, y, t, { b: true, al: 'c', ...extra }); };
   // Casilla: rótulo chico arriba y el dato debajo
   const fila = (cols, { fondo = false, minimo = 0 } = {}) => {
-    const cs = cols.map(([w, rotulo, dato, op = {}]) => ({ w: w * W, op, r: rotulo ? renglones(rotulo, w * W - 8, t - 2.5, true) : [], d: dato === undefined ? [] : renglones(dato, w * W - 8, t, op.b) }));
+    const cs = cols.map(([w, rotulo, dato, op = {}]) => ({ w: w * W, op, r: rotulo ? renglones(rotulo, w * W - 8 - (op.hueco || 0), t - 2.5, true) : [], d: dato === undefined ? [] : renglones(dato, w * W - 8 - (op.hueco || 0), t, op.b) }));
     const h = Math.max(minimo, ...cs.map(c => 6 + c.r.length * (t - 2.5) * alto + c.d.length * t * alto));
     let x = X;
     for (const c of cs) {
@@ -497,9 +509,19 @@ function dibujoFuec(fuec, sello = '', t = 10) {
   }
   fila([[.23, 'RESPONSABLE DEL CONTRATANTE', undefined, { fondo: true }], [.27, 'NOMBRES Y APELLIDOS', f.resp.nombre], [.16, 'NÚMERO CÉDULA', f.resp.cedula], [.19, 'TELÉFONO', f.resp.telefono], [.15, 'DIRECCIÓN', f.resp.direccion]]);
   const base = y;
-  fila([[.48, 'DIRECCIÓN, TELÉFONO Y CORREO ELECTRÓNICO DE LA EMPRESA', [e.direccion, e.telefono, e.correo].filter(Boolean).join(' · ')], [.52, 'FIRMA GERENTE EMPRESA']], { minimo: 92 });
+  fila([[.48, 'DIRECCIÓN, TELÉFONO Y CORREO ELECTRÓNICO DE LA EMPRESA', [e.direccion, e.telefono, e.correo].filter(Boolean).join(' · '), { hueco: verificar(fuec) ? 82 : 0 }], [.52, 'FIRMA GERENTE EMPRESA']], { minimo: 92 });
+  // El QR va dentro de la casilla de la empresa, para que el formato conserve sus dos casillas
+  const enlace = verificar(fuec), qr = enlace && codigoQr(enlace);
+  if (qr) { o.push({ q: 'k', x: X + W * .48 - 82, y: base + 6, w: 76, m: qr }); }
   // La firma la pone el gerente: aquí solo van la raya y su nombre
   const fx = X + W * .48 + 14; o.push({ q: 'l', x: fx, y: base + 70, x2: X + W - 14 }); texto(e.gerente, fx, base + 82, t);
+  const s = fuec.firmaE;
+  if (s) {
+    let yy = base + 21;
+    for (const [d, z, b] of [[`Firmado electrónicamente por ${s.nombre}`, 8.5, true], [`${fechaHora(s.cuando)} · Huella ${huellaCorta(s.huella)}`, 7], ['Ley 527 de 1999 y Decreto 1074 de 2015, arts. 2.2.2.47.1 y siguientes', 6.5]])
+      for (const l of renglones(d, W * .52 - 28, z, b)) { texto(l, fx, yy, z, { b }); yy += z * 1.3; }
+  }
+  if (qr) { y += 10; texto(`Para comprobar este FUEC escanee el código QR, o entre a ${f.sitio}/comprobar y escriba ${f.codigo}`, HOJA[0] / 2, y, 7, { al: 'c' }); }
   if (y > HOJA[1] - 24 && t > 6) return dibujoFuec(fuec, sello, t - .5);
   return o;
 }
@@ -507,9 +529,38 @@ function dibujoFuec(fuec, sello = '', t = 10) {
 const selloFuec = f => f.anulado ? 'ANULADO' : f.hecho.ejemplo ? 'EJEMPLO SIN VALIDEZ' : f.hecho.n ? '' : 'BORRADOR';
 const tamSello = s => Math.min(110, 640 / (anchoTexto(s, 1, true)));
 
-function svgFuec(f) {
+// Segunda hoja: cómo se arma el número, con el texto del art. 4 de la Resolución 6652 de 2019. La ficha no la exige
+function dibujoInstructivo(f) {
+  const X = 42, W = HOJA[0] - 2 * X, o = []; let y = 62;
+  const linea = (s, x, t, b) => { const l = limpiar(s); o.push({ q: 't', s: l, x, y, t, b, c: 0, w: anchoTexto(l, t, b) }); };
+  const parrafo = (s, t = 10, b = false) => { for (const l of renglones(s, W, t, b)) { y += t * 1.35; linea(l, X, t, b); } y += 9; };
+  const centro = (s, t) => { y += t * 1.35; const w = anchoTexto(limpiar(s), t, true); linea(s, (HOJA[0] - w) / 2, t, true); };
+  centro('INSTRUCTIVO PARA LA DETERMINACIÓN DEL NÚMERO CONSECUTIVO DEL FUEC', 12); centro('Resolución 6652 de 2019 del Ministerio de Transporte, artículo 4', 10); y += 16;
+  parrafo('La identificación del Formato Único de Extracto del Contrato (FUEC) estará constituida por los siguientes números:');
+  parrafo('a) Los tres primeros dígitos de izquierda a derecha corresponderán al código de la Dirección Territorial que otorgó la habilitación o de aquella a la cual se hubiese trasladado la empresa de Servicio Público de Transporte Terrestre Automotor Especial.');
+  for (let i = 0; i < 10; i++) {
+    let x = X; const [a, b] = [TERRITORIALES[i], TERRITORIALES[i + 10]];
+    for (const [s, w, c] of [[a[1], W * .38], [a[0], W * .12, 1], [b[1], W * .38], [b[0], W * .12, 1]]) { o.push({ q: 'r', x, y, w, h: 16, f: null }); const w2 = anchoTexto(limpiar(s), 9, false); y += 11.5; linea(s, c ? x + (w - w2) / 2 : x + 5, 9, false); y -= 11.5; x += w; }
+    y += 16;
+  }
+  y += 8;
+  parrafo('b) Los cuatro dígitos siguientes señalarán el número de resolución mediante la cual se otorgó la habilitación de la empresa. En caso de que la resolución no tenga estos dígitos, los faltantes serán completados con ceros a la izquierda.');
+  parrafo('c) Los dos siguientes dígitos corresponderán a los dos últimos del año en que la empresa fue habilitada.');
+  parrafo('d) A continuación, cuatro dígitos que corresponderán al año en el que se expide el extracto del contrato.');
+  parrafo('e) Posteriormente, cuatro dígitos que identifican el número del contrato. La numeración debe ser consecutiva, establecida por cada empresa y continuará con la numeración dada a los contratos de prestación del servicio celebrados con anterioridad a la expedición de la presente resolución para el transporte de estudiantes, empleados, turistas, usuarios del servicio de salud y grupo específico de usuarios. En el evento en que el número consecutivo del contrato de la empresa supere los cuatro dígitos, se tomarán los últimos cuatro dígitos del consecutivo.');
+  parrafo('f) Finalmente, los cuatro últimos dígitos corresponderán a los cuatro dígitos del número consecutivo del extracto de contrato de la empresa que se expida para la ejecución de cada contrato. En el evento en que el número consecutivo del extracto de contrato de la empresa supere los cuatro dígitos, se tomarán los últimos cuatro dígitos del consecutivo.');
+  if (f.numero) { y += 6; parrafo(`En este FUEC: ${verNumero(f.numero)}`, 11, true); }
+  return o;
+}
+
+const svgFuec = f => svgHoja(dibujoFuec(f, selloFuec(f)), `FUEC ${f.numero}`);
+const svgInstructivo = f => svgHoja(dibujoInstructivo(f), 'Instructivo del número del FUEC');
+// Los cuadros negros de un QR, uniendo los que van seguidos: [x, y, ancho, alto]
+const barrasQr = p => { const z = p.w / p.m.length, r = []; p.m.forEach((f, i) => { for (let c = 0; c < f.length; c++) if (f[c]) { const de = c; while (f[c + 1]) c++; r.push([p.x + de * z, p.y + i * z, (c - de + 1) * z, z]); } }); return r; };
+function svgHoja(dibujo, nombre) {
   const n = x => +x.toFixed(2);
-  return `<svg viewBox="0 0 ${HOJA.join(' ')}" role="img" aria-label="FUEC ${esc(f.numero)}" font-family="Helvetica, Arial, 'Liberation Sans', sans-serif"><rect width="612" height="792" fill="#fff"/>${dibujoFuec(f, selloFuec(f)).map(p => ({
+  return `<svg viewBox="0 0 ${HOJA.join(' ')}" role="img" aria-label="${esc(nombre)}" font-family="Helvetica, Arial, 'Liberation Sans', sans-serif"><rect width="612" height="792" fill="#fff"/>${dibujo.map(p => ({
+    k: () => `<path fill="#000" shape-rendering="crispEdges" d="${barrasQr(p).map(([x, y, w, h]) => `M${n(x)} ${n(y)}h${n(w)}v${n(h)}h${n(-w)}z`).join('')}"/>`,
     t: () => `<text x="${n(p.x)}" y="${n(p.y)}" font-size="${p.t}"${p.b ? ' font-weight="700"' : ''} textLength="${n(p.w)}" lengthAdjust="spacingAndGlyphs">${esc(p.s)}</text>`,
     r: () => `<rect x="${n(p.x)}" y="${n(p.y)}" width="${n(p.w)}" height="${n(p.h)}" fill="${p.f ? '#e6e6e6' : 'none'}" stroke="#000" stroke-width=".7"/>`,
     l: () => `<path d="M${n(p.x)} ${n(p.y)}H${n(p.x2)}" stroke="#000" stroke-width=".7"/>`,
@@ -518,24 +569,27 @@ function svgFuec(f) {
   }[p.q]())).join('')}</svg>`;
 }
 
-// PDF escrito a mano: una hoja, las dos letras Helvetica que trae todo lector y los logos en JPG
+// PDF escrito a mano: dos hojas, las dos letras Helvetica que trae todo lector y los logos en JPG
 function pdfFuec(f) {
   const n = x => +x.toFixed(2), Y = y => n(HOJA[1] - y), bin = [];
   const letra = s => s.replace(/–/g, '\x96').replace(/[\\()]/g, '\\$&');
   const cos = Math.cos(52 * Math.PI / 180), sen = Math.sin(52 * Math.PI / 180), imagenes = [];
-  const cuerpo = dibujoFuec(f, selloFuec(f)).map(p => ({
+  const cuerpo = dibujo => dibujo.map(p => ({
+    k: () => `0 g ${barrasQr(p).map(([x, y, w, h]) => `${n(x)} ${Y(y + h)} ${n(w)} ${n(h)} re`).join(' ')} f`,
     t: () => `BT 0 g /F${p.b ? 2 : 1} ${p.t} Tf ${n(p.x)} ${Y(p.y)} Td (${letra(p.s)}) Tj ET`,
     r: () => `${p.f ? `.9 g ${n(p.x)} ${Y(p.y + p.h)} ${n(p.w)} ${n(p.h)} re f ` : ''}.7 w ${n(p.x)} ${Y(p.y + p.h)} ${n(p.w)} ${n(p.h)} re S`,
     l: () => `.7 w ${n(p.x)} ${Y(p.y)} m ${n(p.x2)} ${Y(p.y)} l S`,
     i: () => { imagenes.push(p.l); return `q ${n(p.w)} 0 0 ${n(p.h)} ${n(p.x)} ${Y(p.y + p.h)} cm /I${imagenes.length} Do Q`; },
     m: () => { const t = tamSello(p.s), w = anchoTexto(p.s, t, true) / 2; return `BT .95 .69 .69 rg /F2 ${n(t)} Tf ${n(cos)} ${n(sen)} ${n(-sen)} ${n(cos)} ${n(306 - w * cos + 30 * sen)} ${n(392 - w * sen - 30 * cos)} Tm (${p.s}) Tj ET`; },
   }[p.q]())).join('\n');
+  const hojas = [cuerpo(dibujoFuec(f, selloFuec(f))), cuerpo(dibujoInstructivo(f))], flujo = s => `<</Length ${s.length}>>stream\n${s}\nendstream`;
   const obj = [
-    '<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>',
-    `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${HOJA.join(' ')}]/Contents 4 0 R/Resources<</Font<</F1 5 0 R/F2 6 0 R>>/XObject<<${imagenes.map((_, i) => `/I${i + 1} ${8 + i} 0 R`).join('')}>>>>>>`,
-    `<</Length ${cuerpo.length}>>stream\n${cuerpo}\nendstream`,
+    '<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R 8 0 R]/Count 2>>',
+    `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${HOJA.join(' ')}]/Contents 4 0 R/Resources<</Font<</F1 5 0 R/F2 6 0 R>>/XObject<<${imagenes.map((_, i) => `/I${i + 1} ${10 + i} 0 R`).join('')}>>>>>>`,
+    flujo(hojas[0]),
     ...['Helvetica', 'Helvetica-Bold'].map(x => `<</Type/Font/Subtype/Type1/BaseFont/${x}/Encoding/WinAnsiEncoding>>`),
     `<</Title(FUEC ${f.numero})>>`,
+    `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${HOJA.join(' ')}]/Contents 9 0 R/Resources<</Font<</F1 5 0 R/F2 6 0 R>>>>>>`, flujo(hojas[1]),
     ...imagenes.map(l => { const d = atob(srcLogo(l).split(',')[1]); return `<</Type/XObject/Subtype/Image/Width ${l.w}/Height ${l.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${d.length}>>stream\n${d}\nendstream`; }),
   ];
   let s = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';
@@ -602,7 +656,7 @@ Object.assign(ACC, {
       } : null, { guardar: 'Expedir' });
     pintarHoja(f);
   },
-  firmarFuec: ({ id, v }) => dlgFirma(fuec(id), v),
+  firmarFuec: ({ id, v }) => v === 'electronica' ? firmarElectronica(fuec(id)) : dlgFirma(fuec(id), v),
   firmaFuec: async ({ id }) => { if (!await confirmar('¿Quitar la marca de firmado? El FUEC no se borra.', 'Sí, quitar')) return; Object.assign(fuec(id), { firma: '', firmado: '' }); guardarYMostrar('Quitada'); },
   verFirmado: async ({ id }) => {
     const v = window.open('', '_blank'), b = await Fotos.leer(fuec(id).firmado).catch(() => null);
@@ -615,7 +669,7 @@ Object.assign(ACC, {
     if (f.firma === 'digital') { avisar('Imprima desde el PDF firmado'); return ACC.verFirmado({ id }); }
     try { await logosDe(f); } catch (e) { return avisar(e.message); }
     document.querySelector('#impresion')?.remove();
-    const hoja = `<div>${svgFuec(f)}</div>`;
+    const hoja = `<div>${svgFuec(f)}</div><div>${svgInstructivo(f)}</div>`;
     document.body.insertAdjacentHTML('beforeend', `<div id="impresion"><style>@page { size: letter; margin: 0; } @media print { body > :not(#impresion) { display: none !important; } }</style>${hoja}${hoja}</div>`);
     window.addEventListener('afterprint', () => document.querySelector('#impresion')?.remove(), { once: true });
     window.print();
@@ -633,7 +687,7 @@ Object.assign(ACC, {
     v => { fuec(id).anulado = { fecha: hoy(), motivo: v.motivo.trim() }; guardarYMostrar('FUEC anulado'); }, { guardar: 'Anular', peligro: true }),
   csvFuecs: () => descargarCsv([['Número', 'Placa', 'Contrato', 'Conductor', 'Desde', 'Hasta', 'Estado', 'Hecho en', 'Expedido el', 'Firma'],
     ...D.fuecs.slice().sort(porFecha).map(f => ["'" + (f.numero || ''), carro(f.carro)?.placa || f.hecho?.placa || '', contrato(f.contrato)?.nombre || f.hecho?.nombreContrato || '', f.conductor, f.desde, f.hasta, estadoFuec(f).t,
-      f.hecho ? 'Flota' : 'SIROCO', f.hecho ? f.creado : '', { mano: 'A mano', digital: 'Digital' }[f.firma] || ''])], `fuec-${hoy()}`),
+      f.hecho ? 'Flota' : 'SIROCO', f.hecho ? f.creado : '', { mano: 'A mano', electronica: 'Electrónica', digital: 'Digital' }[f.firma] || ''])], `fuec-${hoy()}`),
 });
 
 // Lo que se escribe solo refresca la revisión, para no perder el cursor; lo que se elige vuelve a pintar la pantalla

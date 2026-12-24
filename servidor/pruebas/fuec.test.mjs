@@ -62,3 +62,57 @@ test('los logos y los firmados no se borran en la limpieza', () => {
   for (const k of ['logo1', 'logo2', 'pdfa1', 'pdfa2', 'suelto']) { bd.guardarArchivo(mama, k, 'image/jpeg', Buffer.from('inventado ' + k)); bd.q('UPDATE archivos SET cuando = ? WHERE clave = ?').run(viejo, k); }
   bd.mantenimiento(); assert.deepEqual(['logo1', 'logo2', 'pdfa1', 'pdfa2', 'suelto'].map(k => !!bd.archivo(k)), [true, true, true, true, false]);
 });
+
+// ---------- Comprobar y firmar, por la puerta de verdad ----------
+import { crearServidor } from '../servidor.mjs';
+test('QR y firma electrónica: solo el gerente, con su clave, y se nota cualquier cambio', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flota-firma-')), S = crearServidor({ carpeta: dir, sitio: 'https://flota.ejemplo.net' }); await new Promise(o => S.servidor.listen(0, '127.0.0.1', o));
+  const U = `http://127.0.0.1:${S.servidor.address().port}`, C1 = 'mesa verde lluvia', C2 = 'gato rojo tranquilo', b = S.bd;
+  const pedir = async (g, m, r, d) => { const x = await fetch(U + r, { method: m, headers: { 'X-Flota': '1', ...(g.c && { Cookie: g.c }), ...(d && { 'Content-Type': 'application/json' }) }, body: d && JSON.stringify(d) }); const s = x.headers.get('set-cookie'); if (s) g.c = s.split(';')[0]; const t = await x.text(); let j; try { j = JSON.parse(t); } catch { } return { s: x.status, j, t }; };
+  const nueva = async (token, nombre, celular, clave) => { const g = {}; const r = await pedir(g, 'POST', '/api/registro', { token, nombre, celular, clave }); assert.equal(r.s, 200, r.t); g.id = r.j.cuenta.id; return g; };
+  try {
+    b.q("INSERT INTO enlaces VALUES ('dueño', ?, 1)").run('d'.repeat(43)); const familia = b.q("SELECT token FROM enlaces WHERE tipo = 'familia'").get().token;
+    const jp = await nueva('d'.repeat(43), 'Admin Prueba', '3001112233', C1), papa = await nueva(familia, 'Ramiro Inventado', '3001112244', C2), tia = await nueva(familia, 'Tía Prueba', '3001112255', C1);
+    const firma = (g, clave, id = 'fuec01') => pedir(g, 'POST', '/api/fuec/firmar', { id, clave }), rol = (g, id, accion) => pedir(g, 'POST', '/api/cuentas', { id, accion }), ver = async c => (await pedir({}, 'GET', '/comprobar?c=' + c));
+    const cambios = (g, ops) => pedir(g, 'POST', '/api/cambios', { ops });
+    assert.match((await rol(jp, papa.id, 'gerente')).j.error, /nombre del gerente/);
+    await cambios(jp, [{ t: 'cfg', id: 'fuecEmpresa', n: { valor: { ...EMPRESA, gerente: 'Ramiro Inventado Pérez' } } }, { t: 'carros', id: 'carro1', n: { placa: 'AAA 111', retirado: null } }, { t: 'contratos', id: 'cont1', n: { nombre: 'C', carros: ['carro1'], hasta: '2099-12-31', fuec: { numero: '87', ultimo: 0 } } }]);
+    const h = { empresa: { razon: 'Empresa <Inventada>', gerente: 'Ramiro Inventado Pérez', telefono: '6015550000', direccion: 'Calle Secreta 1' }, resp: { nombre: 'Responsable Secreto', cedula: '99887766' } };
+    for (const id of ['fuec01', 'fuec02']) assert.equal((await pedir(jp, 'POST', '/api/fuec', { id, j: pedido({}, h) })).s, 200);
+    const { codigo, sitio } = b.ficha('fuecs', 'fuec01').j.hecho; assert.match(codigo, /^[A-Z2-9]{10}$/); assert.equal(sitio, 'https://flota.ejemplo.net');
+    // La página: sin cuenta, y sin datos de más
+    let p = await ver(codigo.toLowerCase()); assert.equal(p.s, 200); assert.match(p.t, /auténtico y está vigente/); assert.match(p.t, /AAA 111/); assert.match(p.t, /No tiene firma electrónica/); assert.ok(!/Secret|99887766|6015550000|Pepe|<Inventada>/.test(p.t));
+    assert.equal((await ver('AAAAAAAAAA')).s, 404); assert.equal((await ver('')).s, 200); assert.ok(!(await ver('"><script>alert(1)</script>')).t.includes('<script'));
+    // Nadie firma por el gerente
+    assert.equal((await firma(papa, C2)).s, 403, 'todavía no lo han dicho'); assert.equal((await rol(tia, tia.id, 'gerente')).s, 403); assert.match((await rol(jp, jp.id, 'gerente')).j.error, /elija la cuenta del gerente/);
+    assert.equal((await rol(jp, papa.id, 'gerente')).s, 200); assert.equal((await firma(jp, C1)).s, 403); assert.equal((await firma(jp, C2)).s, 403); assert.equal((await firma(tia, C1)).s, 403); assert.equal((await firma({}, C2)).s, 401);
+    assert.equal((await firma(papa, 'otra clave mala')).s, 400); assert.equal(b.ficha('fuecs', 'fuec01').j.firmaE, undefined);
+    assert.deepEqual((await cambios(papa, [])).j.gerente, { hay: true, soy: true }); assert.deepEqual((await cambios(jp, [])).j.gerente, { hay: true, soy: false });
+    assert.equal((await cambios(jp, [{ t: 'fuecs', id: 'fuec01', c: { firma: { n: 'electronica' }, firmaE: { n: { nombre: 'x' } } } }])).j.rechazos.length, 1); assert.equal((await cambios(jp, [{ t: 'fuecs', id: 'fuec01', c: { firma: { n: 'electronica' } } }])).j.rechazos.length, 1);
+    // Firma
+    const r = await firma(papa, C2); assert.equal(r.s, 200, r.t); assert.equal(r.j.j.firmaE.nombre, 'Ramiro Inventado Pérez'); assert.equal(r.j.j.firmaE.usuario, 'Ramiro Inventado');
+    p = await ver(codigo); assert.match(p.t, /vigente/); assert.match(p.t, /Firmado electrónicamente por<\/dt><dd>Ramiro Inventado Pérez/);
+    assert.equal((await cambios(jp, [{ t: 'fuecs', id: 'fuec01', c: { firma: { a: 'electronica', n: '' }, firmaE: { a: r.j.j.firmaE } } }])).j.rechazos.length, 1, 'no se quita');
+    const ll = b.q('SELECT * FROM llaves').get(); assert.ok(!ll.privada.includes(C2)); const { abrirLlave } = await import('../firma.mjs'); await assert.rejects(abrirLlave(ll.privada, C1));
+    // Alguien cambia la base por dentro: se nota
+    const f = b.ficha('fuecs', 'fuec01'), poner = j => b.q("UPDATE cosas SET j = ? WHERE t = 'fuecs' AND id = 'fuec01'").run(JSON.stringify(j));
+    for (const mal of [{ ...f.j, hecho: { ...f.j.hecho, placa: 'ZZZ 999' } }, { ...f.j, hasta: '2099-01-01' }, { ...f.j, firmaE: { ...f.j.firmaE, nombre: 'Otro' } }, { ...f.j, firmaE: { ...f.j.firmaE, cuando: '2020-01-01T00:00:00Z' } }]) { poner(mal); p = await ver(codigo); assert.match(p.t, /no coinciden con lo que firmó/); assert.ok(!p.t.includes('Firmado electrónicamente por')); }
+    poner(f.j); assert.match((await ver(codigo)).t, /vigente/);
+    // Cambia su clave: sigue firmando. Se la cambian con un link: la firma se apaga y lo ya firmado sigue sirviendo
+    assert.equal((await pedir(papa, 'POST', '/api/clave', { actual: C2, clave: 'pan queso cafe' })).s, 200); assert.equal((await firma(papa, C2, 'fuec02')).s, 400); assert.equal((await firma(papa, 'pan queso cafe', 'fuec02')).s, 200); assert.equal(b.q('SELECT COUNT(*) n FROM llaves').get().n, 1);
+    await pedir(jp, 'POST', '/api/fuec', { id: 'fuec03', j: pedido({}, h) });
+    const { token } = (await rol(jp, papa.id, 'nueva-clave')).j, intruso = {}; assert.equal((await pedir(intruso, 'POST', '/api/nueva-clave', { token, clave: C1 })).s, 200); assert.equal((await firma(intruso, C1, 'fuec03')).s, 403, 'con un link no se firma por él');
+    assert.match((await ver(codigo)).t, /Ramiro Inventado Pérez/);
+    // Anulado y vencido
+    await cambios(jp, [{ t: 'fuecs', id: 'fuec01', c: { anulado: { a: null, n: { fecha: hoy, motivo: 'x' } } } }]); assert.match((await ver(codigo)).t, /fue anulado/);
+    await cambios(jp, [{ t: 'contratos', id: 'cont1', c: { terminado: { n: true } } }]); assert.match((await ver(b.ficha('fuecs', 'fuec02').j.hecho.codigo)).t, /ya se venció/);
+    // Quien prueba códigos al azar se queda por fuera
+    for (let i = 0; i < 31; i++) p = await ver('BBBBBBBBB' + 'ABCDEFGH'[i % 8]); assert.equal(p.s, 429);
+  } finally { await S.cerrar(); fs.rmSync(dir, { recursive: true }); }
+});
+test('traer un archivo con los datos de la empresa llena lo que falta y no cambia lo demás', () => {
+  const inicial = () => ({ empresa: 'H', aviso: 30, vinculaciones: ['A', 'B'], plantilla: ['SOAT'], tiposContrato: ['X'], conceptos: ['Y'], avisosPapel: {}, guia: {}, carros: [], agenda: {}, contratos: [], recorridos: [], bombas: [], viajes: [], personas: [], fuecs: [], fuecsViejos: [], fuecEmpresa: {} });
+  const D = { ...inicial(), vinculaciones: ['A'], fuecEmpresa: { gerente: 'Ya Puesto', nit: '1', logo: null } }, antes = structuredClone(D), x = { ...inicial(), vinculaciones: [], plantilla: [], tiposContrato: [], conceptos: [], fuecEmpresa: EMPRESA };
+  const { n, fotos } = globalThis.Comun.juntar(D, x, inicial()); assert.equal(n.empresa, 1); assert.deepEqual([...fotos].sort(), ['logo1', 'logo2']); assert.equal(D.fuecEmpresa.gerente, 'Ya Puesto'); assert.equal(D.fuecEmpresa.nit, '1'); assert.equal(D.fuecEmpresa.razon, 'Empresa Inventada');
+  assert.deepEqual({ ...D, fuecEmpresa: 0 }, { ...antes, fuecEmpresa: 0 }); const dos = structuredClone(D), r = globalThis.Comun.juntar(D, x, inicial()); assert.equal(r.n.empresa, 0); assert.equal(r.fotos.size, 0); assert.deepEqual(D, dos);
+});

@@ -113,17 +113,29 @@ de esa resolución (junio de 2026) no aparece expedido. Cuando empiece a regir, 
 - **Bloquea:** datos incompletos, sin logos, papeles o licencia vencidos, sin fecha o pendientes, y fechas por fuera del contrato.
 - **Vista previa:** la hoja completa con "BORRADOR", sin gastar número.
 - **Lo expedido no cambia:** queda copiado en `f.hecho`. No se edita ni se borra, se anula (lo cuida `revisarFuec` en `permisos.mjs`).
-- **Firma:** Flota no firma. A mano: se imprimen original y copia. Digital: el gerente firma el PDF con su certificado, por
-  fuera, y se sube; Flota solo mira que traiga firma, no valida el certificado. No se pone una imagen de la firma: la
-  Resolución habla de firma del gerente (art. 7) y de firma digital de la Ley 527 (art. 8), y el Ministerio, cuando le
-  preguntaron por la escaneada (radicado 20254070307091 de 2025), respondió que la digital.
+- **Firma:** Flota no firma sola. Hay tres formas y todas son del gerente:
+  - *A mano:* se imprimen original y copia.
+  - *Electrónica* (`servidor/firma.mjs`): el gerente, desde su cuenta y volviendo a escribir su clave. Quien administra dice
+    cuál cuenta es la del gerente. La llave para firmar se guarda cifrada con esa clave: sin ella no firma ni quien administra
+    ni el servidor. Queda quién, cuándo y una huella del contenido. Si le cambian la clave con un link, la firma se apaga
+    hasta que lo vuelvan a nombrar. Lo ya firmado sigue sirviendo.
+  - *PDF con certificado:* se firma por fuera y se sube. Flota solo mira que traiga firma, no valida el certificado.
+- **Qué dice la norma de la firma:** firma el gerente (art. 7) y se admiten "firmas digitales" de la Ley 527 (art. 8). La
+  electrónica se apoya en el Decreto 1074 de 2015, arts. 2.2.2.47.1 y siguientes, pero **no hay concepto del Ministerio que
+  confirme que baste para el FUEC**. Preguntado por la escaneada (radicado 20254070307091 de 2025), respondió que la digital.
+- **Código QR** (`qr.js`): lleva a `/comprobar?c=CÓDIGO`, pública y del servidor. Dice si es auténtico, si está vigente, vencido
+  o anulado, o si el contenido no es el que se firmó. Muestra número, empresa, placa, fechas y firma; nunca cédulas,
+  teléfonos ni direcciones. Solo abre con el celular del servidor prendido y mientras no cambie su dirección.
+- **Segunda hoja:** el instructivo del número, con el texto del art. 4. La ficha vigente no la exige; SIROCO la trae.
+- **Traer los datos de la empresa:** un archivo en Ajustes, Copias. Solo llena lo que esté vacío (`juntar` en `comun.js`).
 - **Avisos** (art. 15): cuando se va a vencer y el contrato sigue; o cuando un carro entra a un contrato que ya lleva sus FUEC
   aquí y no tiene el suyo. Lo normal son 3 días antes. No avisa si llega hasta el fin del contrato, si el contrato terminó, si el
   carro se retiró o si tocaron "Ya no necesita otro".
 - Los de la primera versión (22 dic) siguen aparte en `fuecsViejos`: no cuentan como vigentes, pero sus números no se repiten.
 - **Probado** con datos inventados: dos celulares expidiendo a la vez, señal cortada a mitad, sin señal, textos muy largos en una
   hoja, 360/390/1280 px y tres tamaños de letra, y sin las funciones que le faltan a un navegador viejo.
-  **Sin probar:** celular e impresora reales, un PDF firmado con un certificado de verdad y la comparación con un FUEC de SIROCO.
+  El QR se leyó desde el PDF a 150 ppp. El orden y los campos se compararon con un FUEC de SIROCO.
+  **Sin probar:** celular e impresora reales, y un PDF firmado con un certificado de verdad.
 
 ## Cuentas y datos compartidos (22-dic-2026)
 

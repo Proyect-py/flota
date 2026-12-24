@@ -28,7 +28,7 @@ if (orden === 'restaurar') {
 
 const { crearServidor, escribirCopia } = await import('./servidor.mjs');
 if (orden === 'iniciar') {
-  const { servidor, bd, cerrar } = crearServidor({ carpeta });
+  const { servidor, bd, cerrar } = crearServidor({ carpeta, sitio: direccion });
   // Solo escucha en este mismo equipo: hacia afuera la muestra Tailscale Funnel, con https
   servidor.listen(puerto, '127.0.0.1', () => {
     console.log(`Flota prendida en http://localhost:${puerto}\nDatos en ${carpeta}`);

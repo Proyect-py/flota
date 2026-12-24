@@ -4,6 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import '../fuec-numero.js';
+import { firmar, firmaBuena } from './firma.mjs';
 import { revisar, revisarConductor, revisarFuec, vistaConductor, esId, Rechazo } from './permisos.mjs';
 const { mezclar, igual, TIPOS } = globalThis.Comun, { prefijo, siguiente, armar, cuatro } = globalThis.NumeroFuec;
 
@@ -19,6 +20,8 @@ CREATE TABLE IF NOT EXISTS cuentas (id TEXT PRIMARY KEY, nombre TEXT NOT NULL, c
   admin INTEGER NOT NULL DEFAULT 0, persona TEXT NOT NULL DEFAULT '', activa INTEGER NOT NULL DEFAULT 1, creada INTEGER NOT NULL, vista INTEGER);
 CREATE TABLE IF NOT EXISTS sesiones (hash TEXT PRIMARY KEY, cuenta TEXT NOT NULL REFERENCES cuentas(id), creada INTEGER NOT NULL, vence INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS enlaces (tipo TEXT PRIMARY KEY, token TEXT NOT NULL, abierto INTEGER NOT NULL);
+-- Las llaves con que firma el gerente. La privada va cifrada con su clave. Las viejas quedan, apagadas
+CREATE TABLE IF NOT EXISTS llaves (publica TEXT PRIMARY KEY, cuenta TEXT NOT NULL REFERENCES cuentas(id), nombre TEXT NOT NULL, privada TEXT NOT NULL, activa INTEGER NOT NULL DEFAULT 1, creada INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS cambios_clave (hash TEXT PRIMARY KEY, cuenta TEXT NOT NULL REFERENCES cuentas(id), vence INTEGER NOT NULL);`;
 
 const DIA = 864e5;
@@ -114,8 +117,50 @@ export function abrirBase(carpeta) {
 
   // ---------- FUEC: el número lo pone siempre el servidor, de a uno, para que dos celulares no saquen el mismo ----------
   // Cuentan también los borrados y los anulados
+  // Con este código cualquiera comprueba el FUEC sin tener cuenta: al azar, sin letras que se confundan
+  const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codigoFuec = () => Array.from(randomBytes(10), b => LETRAS[b % 32]).join('');
+  // ---------- La firma electrónica: solo la cuenta del gerente ----------
+  // Quien administra dice cuál es esa cuenta, pero no puede firmar por ella: hace falta la clave del gerente
+  bd.gerente = () => {
+    const g = JSON.parse(ajuste('gerente') || 'null'), e = bd.ficha('cfg', 'fuecEmpresa')?.j.valor;
+    return g && g.nombre === e?.gerente && q("SELECT 1 FROM cuentas WHERE id = ? AND activa = 1 AND rol = 'familia'").get(g.cuenta) ? g : null;
+  };
+  bd.ponerGerente = (quien, cuenta) => {
+    const nombre = bd.ficha('cfg', 'fuecEmpresa')?.j.valor.gerente;
+    if (cuenta && !nombre) throw new Rechazo('Primero ponga el nombre del gerente en los datos de la empresa para el FUEC');
+    // Quien administra no se puede nombrar a sí mismo si no es el gerente
+    const palabras = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/).filter(x => x.length > 2);
+    if (cuenta && cuenta === quien && !palabras(q('SELECT nombre FROM cuentas WHERE id = ?').get(cuenta)?.nombre).some(x => palabras(nombre).includes(x))) throw new Rechazo(`Su cuenta no está a nombre de ${nombre}: elija la cuenta del gerente`);
+    q('UPDATE llaves SET activa = 0').run();
+    ajuste('gerente', JSON.stringify(cuenta ? { cuenta, nombre, puso: quien, cuando: new Date().toISOString() } : null));
+  };
+  // Si le cambian la clave con un link, la firma se apaga: hay que volver a decir que esa es la cuenta del gerente
+  bd.apagarFirma = cuenta => { if (JSON.parse(ajuste('gerente') || 'null')?.cuenta === cuenta) bd.ponerGerente('', ''); };
+  bd.llaveDe = cuenta => q('SELECT * FROM llaves WHERE cuenta = ? AND activa = 1').get(cuenta);
+  bd.firmarFuec = (cuenta, id, llave, publica) => tx(() => {
+    const mal = t => { throw new Rechazo(t); }, g = bd.gerente(), f = esId(id) && bd.ficha('fuecs', id);
+    if (!g || g.cuenta !== cuenta.id || bd.llaveDe(cuenta.id)?.publica !== publica) mal('Solo el gerente puede firmar, desde su propia cuenta');
+    if (!f?.j.hecho) mal('Ese FUEC no se expidió en Flota');
+    if (f.j.firmaE) return { j: f.j };
+    if (f.j.anulado) mal('Ese FUEC está anulado');
+    if (f.j.hecho.empresa?.gerente !== g.nombre) mal('Ese FUEC está a nombre de otro gerente: haga otro');
+    // El PDF sin firma ya no sirve: se vuelve a hacer con la firma puesta
+    const j = { ...f.j, archivo: '', firma: 'electronica', firmado: '', firmaE: firmar(llave, publica, id, f.j, { nombre: g.nombre, cuenta: cuenta.id, usuario: cuenta.nombre, cuando: new Date().toISOString() }) };
+    escribir(cuenta, 'fuecs', id, '', j, f);
+    return { j };
+  });
+
+  // Lo que se le muestra a quien comprueba: nada de cédulas, teléfonos ni direcciones. De personas, solo el gerente que firmó
+  bd.comprobarFuec = codigo => {
+    const f = /^[A-Z2-9]{10}$/.test(codigo) && bd.fichas('fuecs').find(f => f.j.hecho?.codigo === codigo);
+    if (!f) return null;
+    const { j } = f, k = bd.ficha('contratos', j.contrato)?.j, hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }), hasta = k?.hasta && k.hasta < j.hasta ? k.hasta : j.hasta;
+    const firma = j.firmaE && { nombre: j.firmaE.nombre, cuando: j.firmaE.cuando, huella: j.firmaE.huella, bien: firmaBuena(f.id, j) && !!q('SELECT 1 FROM llaves WHERE publica = ? AND cuenta = ? AND nombre = ?').get(j.firmaE.llave, j.firmaE.cuenta, j.firmaE.nombre) };
+    return { firma, numero: j.numero, empresa: j.hecho.empresa?.razon || '', placa: j.hecho.placa || '', desde: j.desde, hasta,
+      estado: firma && !firma.bien ? 'cambiado' : j.hecho.ejemplo ? 'ejemplo' : j.anulado ? 'anulado' : k?.terminado || hasta < hoy ? 'vencido' : j.desde > hoy ? 'futuro' : 'vigente' };
+  };
   bd.fuecsTodos = () => q("SELECT id, j FROM cosas WHERE t IN ('fuecs','fuecsViejos')").all().map(f => ({ ...JSON.parse(f.j), id: f.id }));
-  bd.expedirFuec = (cuenta, { id, j }) => tx(() => {
+  bd.expedirFuec = (cuenta, { id, j }, sitio = '') => tx(() => {
     if (cuenta.rol !== 'familia') throw new Rechazo('Eso solo lo puede hacer la familia');
     const mal = t => { throw new Rechazo(t); };
     if (!esId(id) || !j?.hecho || typeof j.hecho !== 'object') mal('Los datos no tienen la forma esperada');
@@ -129,7 +174,7 @@ export function abrirBase(carpeta) {
     if (![-1, 0, 1].some(d => new Date(hoy + d * DIA).toISOString().slice(0, 10) === j.creado)) mal('Revise la fecha del celular: está mal puesta');
     if (!(j.desde && j.hasta) || j.hasta < j.desde || k.j.terminado || (k.j.desde && j.desde < k.j.desde) || (k.j.hasta && j.hasta > k.j.hasta)) mal('Las fechas se salen del contrato');
     const pre = prefijo(e, k.j.fuec.numero, j.creado.slice(0, 4)), n = siguiente(pre, k.id, k.j.fuec.ultimo, bd.fuecsTodos());
-    const bueno = revisar('fuecs', id, '', { ...j, numero: armar(pre, n), anulado: null, hecho: { ...j.hecho, n } });
+    const bueno = revisar('fuecs', id, '', { ...j, numero: armar(pre, n), anulado: null, hecho: { ...j.hecho, n, codigo: codigoFuec(), sitio } });
     revisarFuec(bd, { id, fila: null, j: bueno });
     escribir(cuenta, 'fuecs', id, '', bueno, null);
     return { j: bueno };
