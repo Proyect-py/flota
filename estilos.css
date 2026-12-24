@@ -79,9 +79,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--primario-2); out
 .opcion input:checked + span::before { content: "✓ "; white-space: pre; }
 
 /* Ventanas */
-dialog { border: 0; border-radius: 18px; padding: 0; width: min(40rem, calc(100% - 1.2rem)); max-height: calc(100dvh - 1.2rem); box-shadow: 0 20px 60px rgb(0 0 0 / .3); color: var(--texto); }
+dialog { border: 0; border-radius: 18px; padding: 0; width: min(40rem, calc(100% - 1.2rem)); max-height: calc(100vh - 1.2rem); max-height: calc(100dvh - 1.2rem); box-shadow: 0 20px 60px rgb(0 0 0 / .3); color: var(--texto); }
 dialog::backdrop { background: rgb(10 20 35 / .55); }
-dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 1.2rem); }
+dialog form { display: flex; flex-direction: column; max-height: calc(100vh - 1.2rem); max-height: calc(100dvh - 1.2rem); }
 dialog header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.2rem; border-bottom: 1px solid var(--linea); }
 dialog h2 { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .cerrar { width: 3rem; height: 3rem; border-radius: 50%; border: 0; background: #eef1f5; font-size: 1.2rem; cursor: pointer; flex: none; }
@@ -119,7 +119,7 @@ dialog footer { display: flex; flex-wrap: wrap; gap: .6rem; padding: 1rem 1.2rem
 .mes h2 { min-width: 9rem; text-align: center; }
 .mes .btn { padding: .5rem .8rem; }
 @media (max-width: 600px) { .mes { width: 100%; } .mes h2 { flex: 1 1 8rem; min-width: 8rem; } }
-.tabla { overflow: auto; max-height: calc(100dvh - 14rem); min-height: 16rem; background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); margin-top: .5rem; }
+.tabla { overflow: auto; max-height: calc(100vh - 14rem); max-height: calc(100dvh - 14rem); min-height: 16rem; background: #fff; border-radius: var(--radio); box-shadow: var(--sombra); margin-top: .5rem; }
 .tabla table { border-collapse: separate; border-spacing: 0; }
 .tabla th, .tabla td { border-right: 1px solid var(--linea); border-bottom: 1px solid var(--linea); padding: 0; }
 .tabla thead th { position: sticky; top: 0; z-index: 2; background: #f8f9fb; font-weight: 600; padding: .35rem 0; min-width: 4.2rem; }
@@ -320,7 +320,7 @@ button.fila { font: inherit; color: inherit; width: 100%; border: 0; cursor: poi
 .neg { color: var(--mal); }
 .pos { color: var(--ok); }
 
-.cuadro { max-height: calc(100dvh - 16rem); }
+.cuadro { max-height: calc(100vh - 16rem); max-height: calc(100dvh - 16rem); }
 .cuadro thead th { min-width: 7rem; padding: .6rem .5rem; font-size: .85rem; white-space: normal; line-height: 1.2; }
 .cuadro tbody th, .cuadro tfoot th { padding: .4rem .7rem; white-space: nowrap; }
 .cuadro tbody th a { padding: .3rem 0; color: var(--primario-2); text-decoration: underline; }
@@ -365,8 +365,8 @@ button.fila { font: inherit; color: inherit; width: 100%; border: 0; cursor: poi
 .carpeta summary .que b, .carpeta summary .valor { font-size: 1.1rem; }
 .carpeta .gastos { border-radius: 0; box-shadow: none; margin: 0; border-top: 2px solid var(--linea); }
 dialog .gastos { box-shadow: none; border: 1px solid var(--linea); }
-.visor { overflow: auto; max-height: 60dvh; border-radius: 10px; background: #eef1f5; text-align: center; }
-.visor .foto-grande { width: auto; max-width: 100%; max-height: 60dvh; min-height: 3rem; vertical-align: middle; cursor: zoom-in; }
+.visor { overflow: auto; max-height: 60vh; max-height: 60dvh; border-radius: 10px; background: #eef1f5; text-align: center; }
+.visor .foto-grande { width: auto; max-width: 100%; max-height: 60vh; max-height: 60dvh; min-height: 3rem; vertical-align: middle; cursor: zoom-in; }
 .visor.cerca .foto-grande { width: 220%; max-width: none; max-height: none; cursor: zoom-out; }
 .centro { text-align: center; }
 .visor + .ayuda { margin: .3rem 0 1rem; }
@@ -495,7 +495,7 @@ details[open] > summary::after { transform: rotate(225deg); margin-top: .25em; }
   .sel-contrato select, .selects select { max-width: 100%; min-width: 0; flex: 1; }
   .selects { display: grid; gap: .5rem; }
   .selects label { justify-content: space-between; }
-  .tabla { max-height: calc(100dvh - 11rem); min-height: 0; margin-top: .3rem; }
+  .tabla { max-height: calc(100vh - 11rem); max-height: calc(100dvh - 11rem); min-height: 0; margin-top: .3rem; }
   .tabla thead th { min-width: 3.3rem; padding: .2rem 0; }
   .tabla thead th span { font-size: max(11px, .72rem); }
   .tabla thead th b { font-size: 1rem; }
@@ -537,12 +537,14 @@ details[open] > summary::after { transform: rotate(225deg); margin-top: .25em; }
   .filas { gap: .4rem; margin-bottom: .8rem; }
   .fila { gap: .4rem .65rem; padding: .5rem .65rem; border-left-width: 4px; }
   .fila .texto { gap: .1rem; min-width: min(8rem, 50%); overflow-wrap: break-word; }
-  .fila.enlace .texto, .fila:has(> .marcar) .texto { min-width: 0; }
+  .fila.enlace .texto { min-width: 0; }
+  .fila:has(> .marcar) .texto { min-width: 0; }
   .fila .texto small { font-size: .86rem; }
   .fila .badge { border-radius: 9px; }
   .fila .placa { font-size: .84rem; padding-inline: .3rem; }
   .fila .btn.chico { padding-inline: .55rem; font-size: .88rem; }
-  .fila.enlace, .fila:has(> .marcar) { flex-wrap: nowrap; }
+  .fila.enlace { flex-wrap: nowrap; }
+  .fila:has(> .marcar) { flex-wrap: nowrap; }
   .fila .mover .btn { min-height: 2.5rem; }
   .abre { gap: .65rem; min-width: min(11rem, 100%); }
   .en-carro .placa { display: none; } /* ya estamos en la ficha de ese carro */
@@ -588,11 +590,12 @@ details[open] > summary::after { transform: rotate(225deg); margin-top: .25em; }
   .tanque { padding: .7rem .8rem; margin-bottom: .6rem; border-left-width: 5px; }
   .tanque p { margin: .3rem 0; }
   .medidor { height: 1.3rem; }
-  .cuadro { max-height: calc(100dvh - 14rem); }
+  .cuadro { max-height: calc(100vh - 14rem); max-height: calc(100dvh - 14rem); }
   .cuadro thead th { min-width: 5.9rem; padding: .35rem .4rem; font-size: max(12px, .82rem); }
   .cuadro tbody th, .cuadro tfoot th { padding: .1rem .5rem; }
   .cuadro tbody th a { padding: 0; min-height: 2.7rem; justify-content: center; }
-  .cuadro td, .cuadro td:has(button) { padding: 0 .4rem; font-size: .92rem; }
+  .cuadro td { padding: 0 .4rem; font-size: .92rem; }
+  .cuadro td:has(button) { padding: 0 .4rem; font-size: .92rem; }
   .cuadro td button { min-width: 5.1rem; height: 2.7rem; font-size: .92rem; }
   .cuadro tfoot td, .cuadro tfoot th { height: 2.6rem; }
   .tarjeta.bomba { gap: .15rem; border-left-width: 5px; }

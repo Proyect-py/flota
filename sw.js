@@ -1,7 +1,7 @@
 // Permite abrir la app sin internet y mostrar avisos.
 // Al publicar cambios se sube este número y el ?v= de index.html, para que ningún celular mezcle archivos viejos y nuevos.
-const VERSION = 'flota-17';
-const ARCHIVOS = ['./', 'index.html', 'estilos.css', 'datos.js', 'app.js', 'recorridos.js', 'mecanica.js', 'cuentas.js', 'perfiles.js', 'fuec.js', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'icono.svg', 'manifest.json'];
+const VERSION = 'flota-18';
+const ARCHIVOS = ['./', 'index.html', 'estilos.css', 'viejos.js', 'datos.js', 'app.js', 'recorridos.js', 'mecanica.js', 'cuentas.js', 'perfiles.js', 'fuec.js', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'icono.svg', 'manifest.json'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()

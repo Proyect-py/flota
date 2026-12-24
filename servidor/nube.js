@@ -25,13 +25,19 @@
   }
 
   // ---------- Hablar con el servidor ----------
+  const detalleDe = e => `${e?.name || 'Error'}: ${e?.message || e}`.slice(0, 160);
+  // Un error de la app, no de la señal ni del servidor: se dice distinto y con el detalle, para poder mandar una foto
+  const raro = e => e.codigo || e.sinSenal || e.raro ? e : Object.assign(new Error('Algo falló en este navegador. Mande una foto de esto: ' + detalleDe(e)), { raro: true });
   async function api(metodo, ruta, datos) {
     const crudo = datos instanceof Blob;
-    let r;
+    let r, como;
+    // Aparte: lo que falle aquí es del navegador, no de la señal
     try {
-      r = await fetch('/api/' + ruta, { method: metodo, credentials: 'same-origin', signal: AbortSignal.timeout(crudo ? 180_000 : 45_000),
-        headers: { 'X-Flota': '1', ...(datos && !crudo && { 'Content-Type': 'application/json' }) }, body: datos && (crudo ? datos : JSON.stringify(datos)) });
-    } catch { throw Object.assign(new Error('No hay señal. Pruebe otra vez cuando tenga internet'), { sinSenal: true }); }
+      como = { method: metodo, credentials: 'same-origin', signal: AbortSignal.timeout(crudo ? 180_000 : 45_000),
+        headers: { 'X-Flota': '1', ...(datos && !crudo && { 'Content-Type': 'application/json' }) }, body: datos && (crudo ? datos : JSON.stringify(datos)) };
+    } catch (e) { throw raro(e); }
+    try { r = await fetch('/api/' + ruta, como); }
+    catch (e) { throw Object.assign(new Error('No hay señal. Pruebe otra vez cuando tenga internet'), { sinSenal: true, detalle: detalleDe(e) }); }
     const d = await r.json().catch(() => null);
     if (r.ok && d) return d;
     // Un 502 o una página que no es de Flota también es "no se pudo llegar"
@@ -58,7 +64,9 @@
     let e;
     try { e = await api('POST', 'enlace', { token }); }
     catch (err) {
-      if (err.sinSenal) return ponerPantalla(() => `<div class="entrar"><h1>No hay señal</h1><p>${esc(err.message)}</p><button class="btn grande" data-otra>Probar otra vez</button></div>`);
+      err = raro(err);
+      if (err.sinSenal || err.raro) return ponerPantalla(() => `<div class="entrar"><h1>${err.raro ? 'No se pudo abrir el link' : 'No hay señal'}</h1><p>${esc(err.message)}</p>
+        ${err.detalle ? `<p class="ayuda">${esc(err.detalle)}</p>` : ''}<button class="btn grande" data-otra>Probar otra vez</button></div>`);
       history.replaceState(null, '', '#/calendario'); return pedirEntrar(err.message);
     }
     if (e.tipo === 'clave') return ponerPantalla(() => forma(`Hola, ${esc(e.nombre.split(' ')[0])}`, `Ponga una clave nueva para entrar con el celular ${esc(e.celular)}.`,
@@ -97,7 +105,7 @@
     if (b.disabled) return;
     b.disabled = true; er.textContent = '';
     try { await alEnviar?.(Object.fromEntries(new FormData(f))); }
-    catch (err) { er.textContent = err.message; er.scrollIntoView({ block: 'nearest' }); }
+    catch (err) { er.textContent = raro(err).message; er.scrollIntoView({ block: 'nearest' }); }
     b.disabled = false;
   });
   document.addEventListener('click', e => {
@@ -161,9 +169,11 @@
   }
 
   function fallo(e) {
+    e = raro(e);
     if (e.sinAcceso) return olvidar().then(() => pedirEntrar(e.message));
     if (e.codigo === 401) return pedirEntrar('Vuelva a entrar con su celular y su clave.');
     if (falta) return ponerPantalla(() => `<div class="entrar"><h1>No se pudo entrar</h1><p>${esc(e.message)}</p><button class="btn grande" data-otra>Probar otra vez</button></div>`);
+    if (e.raro) { estado(e.message); return programar(60_000); }
     const n = pendientes().length;
     estado(n ? 'Sin conexión. Lo que anotó se manda solo cuando vuelva' : 'Sin conexión. Está viendo lo último que se guardó aquí');
     programar(15_000);
